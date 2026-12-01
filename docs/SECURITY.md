@@ -14,15 +14,15 @@ gateway's account on your SIP server.
 
 ## Firewall rules added by the gateway
 
-`rut360gw-fw` manages three UCI firewall rules. It runs at every service start, reloads the
+`gsmgw-fw` manages three UCI firewall rules. It runs at every service start, reloads the
 firewall only when a rule changes, and removes them on uninstall. Nothing else in the firewall
-is touched. Use `rut360gw-fw show` to compare the expected rules with the rules in place.
+is touched. Use `gsmgw-fw show` to compare the expected rules with the rules in place.
 
 | Rule | When | Effect |
 |---|---|---|
-| `rut360gw_antispoof` | `ip` mode, server enabled, `server.host` is an IPv4 address | Drops any packet coming from the **LAN** with the server's address as source. Without it, a LAN device could impersonate the trusted server and place calls. |
-| `rut360gw_sip_lan` | `features.lan_sip_limit` > 0 (default 20), and the `lan` zone accepts its input | Accepts SIP (UDP 5060) from the LAN up to N packets/s, with a burst of 2N. Never added when the `lan` zone rejects or drops its input: there it would open UDP 5060, and SIP from the LAN is left to the zone. With the LAN SIP client enabled on such a LAN, the service logs a warning at start: add your own rule if the client must reach the gateway. |
-| `rut360gw_sip_lan_drop` | same | Drops LAN SIP above that limit, which slows password guessing and contains a runaway client. |
+| `gsmgw_antispoof` | `ip` mode, server enabled, `server.host` is an IPv4 address | Drops any packet coming from the **LAN** with the server's address as source. Without it, a LAN device could impersonate the trusted server and place calls. |
+| `gsmgw_sip_lan` | `features.lan_sip_limit` > 0 (default 20), and the `lan` zone accepts its input | Accepts SIP (UDP 5060) from the LAN up to N packets/s, with a burst of 2N. Never added when the `lan` zone rejects or drops its input: there it would open UDP 5060, and SIP from the LAN is left to the zone. With the LAN SIP client enabled on such a LAN, the service logs a warning at start: add your own rule if the client must reach the gateway. |
+| `gsmgw_sip_lan_drop` | same | Drops LAN SIP above that limit, which slows password guessing and contains a runaway client. |
 
 ## SIP access control on the gateway
 
@@ -51,12 +51,12 @@ is touched. Use `rut360gw-fw show` to compare the expected rules with the rules 
 
 ## Secrets
 
-- All the secrets live in **`/etc/config/rut360gw`** only: the server password and the LAN
+- All the secrets live in **`/etc/config/gsmgw`** only: the server password and the LAN
   client password. The file has mode 600, set in the package and by its install script.
-  `/etc/rut360gw/` has mode 700.
+  `/etc/gsmgw/` has mode 700.
 - The generated Asterisk configuration, which contains the passwords, is written to RAM
-  (`/var/run/rut360gw/etc`) with a 077 umask.
-- `rut360gw-config show` masks the passwords.
+  (`/var/run/gsmgw/etc`) with a 077 umask.
+- `gsmgw-config show` masks the passwords.
 - The **Logs** tab never shows SMTP credentials. RutOS logs the whole SMTP dialogue of its
   SMS-to-e-mail forwarding, including the base64 `AUTH` exchange. The log method drops every
   line from `urcd`, every `AUTH PLAIN/LOGIN/CRAM-MD5/XOAUTH2` line and every SMTP `334` reply.
@@ -65,17 +65,23 @@ is touched. Use `rut360gw-fw show` to compare the expected rules with the rules 
 
 ## Web page and API
 
-- The page `http://<router>/rut360gw/` is served by the RutOS web server and uses the RutOS
-  login (rpcd session).
-- The API is the ubus object `rut360gw`, limited by its own ACL
-  (`/usr/share/rpcd/acl.d/rut360gw.json`). The RutOS `admin` account has access.
-  `get_config` returns the SIP passwords so that the page can show them, so grant this ACL
-  group only to administrators.
-- Every field is validated by the API (regular expressions), then the whole configuration is
-  validated by `rut360gw-config`. If anything is refused, nothing is saved.
+- The page `http://<router>/gsmgw/` is served by the RutOS web server and uses the RutOS
+  login. It signs in through `/ubus` (`session.login`) where the router serves it (RutOS 7.14),
+  and through the RutOS REST API (`/api/login`, bearer token) otherwise (RutOS 7.24). It chooses by
+  probing `/ubus` without any credential.
+- Both ways lead to the ubus object `gsmgw`, served by a small root daemon (`gsmgw-ubusd`, service
+  `gsmgw-api`) that hands every call to the API script `/usr/libexec/gsmgw/api`:
+  - over `/ubus`, the call is allowed by the `gsmgw` group of `/usr/share/rpcd/acl.d/gsmgw.json`;
+  - over `/api`, by its `services/gsmgw` group; the REST module only relays the call (arguments in
+    base64), and the web server's user may call the object through `/usr/share/acl.d/gsmgw.json`.
+  The RutOS `admin` account has access. `get_config` returns the SIP passwords so that the page
+  can show them, so grant these ACL groups only to administrators.
+- Every field is validated by the API script (regular expressions), then the whole configuration
+  is validated by `gsmgw-config`. If anything is refused, nothing is saved.
 - The page loads no external resource. It contains no inline script or style, and works with
   the strict Content-Security-Policy of the RutOS web server. Text coming from the router
-  (SMS, USSD, logs) is inserted as text, never as HTML.
+  (SMS, USSD, logs) is inserted as text, never as HTML. The session token is kept in the browser
+  tab only (`sessionStorage`), and no cookie is used.
 
 ## Untrusted input (SMS, SIP messages, USSD)
 
@@ -89,7 +95,7 @@ is touched. Use `rut360gw-fw show` to compare the expected rules with the rules 
 
 ## Robustness
 
-- **Watchdog** (`rut360gw-watchdog`): it checks the modem driver once a minute. If the device
+- **Watchdog** (`gsmgw-watchdog`): it checks the modem driver once a minute. If the device
   stays missing, uninitialised, or the Asterisk console stays stuck for 5 checks in a row
   (more than 3 minutes after Asterisk started), it restarts Asterisk only. The modem, mobile
   data and the rest of RutOS are not touched. It restarts at most 3 times in 6 hours, then
@@ -107,12 +113,12 @@ is touched. Use `rut360gw-fw show` to compare the expected rules with the rules 
 
 ## Known limits
 
-- **End-of-life components**: Asterisk 18 and OpenWrt 21.02 (the base of RutOS 7.14.5) no longer
+- **End-of-life components**: Asterisk 18 and OpenWrt 21.02 (whose packages the runtime is built from) no longer
   receive upstream security fixes. Because the runtime is rebuilt from source by this project's
   CI, an Asterisk fix can still be backported, but it is not automatic. Keep SIP access to the
   gateway limited to the LAN and a VPN.
 - **Frozen firmware**: the gateway disables automatic RutOS and modem update checks, because
-  it only supports RutOS 7.14.5. The router therefore does not receive Teltonika firmware
+  it only supports one RutOS version per router. The router therefore does not receive Teltonika firmware
   updates while the gateway is installed.
 - Asterisk runs as root, like the rest of RutOS.
 - The packages are not signed by Teltonika. Check the SHA-256 sums published with each

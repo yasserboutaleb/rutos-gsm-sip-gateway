@@ -16,9 +16,9 @@ set -eu
 
 # Sampling command, run on the router (a single line, no double quote).
 # Sampled process: the Asterisk daemon (started with -f), never a transient "asterisk -rx"
-# console (rut360gw-cli, web interface), which pidof may list first.
+# console (gsmgw-cli, web interface), which pidof may list first.
 PROBE=$(cat <<'EOF'
-PATH=$PATH:/usr/local/usr/sbin:/usr/local/sbin; P=0; for p in $(pidof asterisk); do tr '\000' ' ' < /proc/$p/cmdline 2>/dev/null | grep -q ' -f ' && P=$p; done; if [ ${P:-0} -gt 0 ]; then R=$(awk '/VmRSS/{print $2}' /proc/$P/status); T=$(awk '/Threads/{print $2}' /proc/$P/status); F=$(ls /proc/$P/fd | wc -l); D=$(rut360gw-cli 'quectel show devices' | awk '$1~/^eg06$/{print $3}'); C=$(rut360gw-cli 'core show channels count' | sed -n 's/^\([0-9]*\) active call.*/\1/p'); else R=0; T=0; F=0; D=DOWN; C=0; fi; M=$(awk '/MemAvailable/{print $2}' /proc/meminfo); U=$(df -k /tmp | awk 'NR==2{print $3}'); W=$(ip route get 1.1.1.1 | sed -n 's/.* dev \([^ ]*\).*/\1/p'); G=$(ping -c 1 -W 3 1.1.1.1 | sed -n 's/.*time=\([0-9.]*\).*/\1/p'); H=$(wg show wg_vps latest-handshakes | awk '{print $2}'); N=$(date +%s); echo $N,$(cut -d. -f1 /proc/uptime),${P:-0},$R,$T,$F,$M,$U,$(cut -d' ' -f1 /proc/loadavg),${D:-?},${C:-0},$(gsmctl -j),$(gsmctl -t),$(gsmctl -v),${W:-?},${G:-LOST},$((N-${H:-0}))
+PATH=$PATH:/usr/local/usr/sbin:/usr/local/sbin; P=0; for p in $(pidof asterisk); do tr '\000' ' ' < /proc/$p/cmdline 2>/dev/null | grep -q ' -f ' && P=$p; done; if [ ${P:-0} -gt 0 ]; then R=$(awk '/VmRSS/{print $2}' /proc/$P/status); T=$(awk '/Threads/{print $2}' /proc/$P/status); F=$(ls /proc/$P/fd | wc -l); D=$(gsmgw-cli 'quectel show devices' | awk '$1~/^eg06$/{print $3}'); C=$(gsmgw-cli 'core show channels count' | sed -n 's/^\([0-9]*\) active call.*/\1/p'); else R=0; T=0; F=0; D=DOWN; C=0; fi; M=$(awk '/MemAvailable/{print $2}' /proc/meminfo); U=$(df -k /tmp | awk 'NR==2{print $3}'); W=$(ip route get 1.1.1.1 | sed -n 's/.* dev \([^ ]*\).*/\1/p'); G=$(ping -c 1 -W 3 1.1.1.1 | sed -n 's/.*time=\([0-9.]*\).*/\1/p'); H=$(wg show wg_vps latest-handshakes | awk '{print $2}'); N=$(date +%s); echo $N,$(cut -d. -f1 /proc/uptime),${P:-0},$R,$T,$F,$M,$U,$(cut -d' ' -f1 /proc/loadavg),${D:-?},${C:-0},$(gsmctl -j),$(gsmctl -t),$(gsmctl -v),${W:-?},${G:-LOST},$((N-${H:-0}))
 EOF
 )
 

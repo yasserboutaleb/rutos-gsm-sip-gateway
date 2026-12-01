@@ -1,0 +1,3 @@
+[
+    { "/gsmgw/{service_group}/{?sid}": "services/gsmgw" }
+]

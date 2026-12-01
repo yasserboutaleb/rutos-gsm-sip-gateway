@@ -1,0 +1,12 @@
+#!/bin/sh
+# gsmgw-cli — Asterisk console of the gateway (runtime in RAM, generated configuration).
+#   gsmgw-cli "quectel show devices"     runs one command
+#   gsmgw-cli                            interactive console
+ROOT=/tmp/gsmgw/root
+CONF=/var/run/gsmgw/etc/asterisk.conf
+[ -x "$ROOT/usr/sbin/asterisk" ] || { echo "runtime missing: /etc/init.d/gsmgw start" >&2; exit 1; }
+if [ $# -gt 0 ]; then
+	exec env LD_LIBRARY_PATH="$ROOT/usr/lib:$ROOT/lib" "$ROOT/usr/sbin/asterisk" -C "$CONF" -rx "$*"
+else
+	exec env LD_LIBRARY_PATH="$ROOT/usr/lib:$ROOT/lib" "$ROOT/usr/sbin/asterisk" -C "$CONF" -r
+fi

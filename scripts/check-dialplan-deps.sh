@@ -7,8 +7,8 @@ set -eu
 RUT_HOST=${RUT_HOST:-192.168.2.1}
 RUT_KEY=${RUT_KEY:-$HOME/.ssh/id_ed25519}
 ssh -i "$RUT_KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o LogLevel=ERROR -o ConnectTimeout=8 "root@$RUT_HOST" 'sh -s' <<'EOF'
-A() { /usr/sbin/rut360gw-cli "$1" 2>/dev/null; }
-X=/var/run/rut360gw/etc/extensions.conf
+A() { /usr/sbin/gsmgw-cli "$1" 2>/dev/null; }
+X=/var/run/gsmgw/etc/extensions.conf
 APPS=$(A "core show applications" | awk -F: 'NF>1{gsub(/ /,"",$1); print toupper($1)}')
 FUNCS=$(A "core show functions" | awk 'NR>2{print toupper($1)}')
 miss=0

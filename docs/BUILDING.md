@@ -2,88 +2,110 @@
 
 Everything is built and tested locally in Docker by one script, `ci/run-local.sh`. It needs no
 CI service. Every input is downloaded from its official source and checked against a pinned
-SHA-256.
+checksum.
+
+## Target routers
+
+The gateway is built for each router model listed in `targets/`, one directory per model:
+
+| Target | Router | RutOS platform | opkg architecture | Modem |
+|---|---|---|---|---|
+| `rut360` | Teltonika RUT360 | RUT36X (7.14.5) | `mips_24kc` | Quectel EG06-E |
+| `rut951` | Teltonika RUT951 | RUT9M (7.24.8) | `mipsel_24kc` | Quectel EC25 |
+
+Each directory holds:
+
+| File | Content |
+|---|---|
+| `target.conf` | Architecture, OpenWrt SDK, RutOS platform (`Router` field of the WebUI archive), model, package dependencies, Docker volumes of the target. |
+| `FIRMWARES` | Supported RutOS versions, with the MD5 of each official image as published by Teltonika. One WebUI archive is built per version. |
+| `inputs.sha256` | CI inputs of the target (SDK, generic root filesystem), with their SHA-256. |
+| `bundle.manifest` | Official OpenWrt 21.02 packages of the fallback runtime, for this architecture. |
+
+The code is the same for every target. RutOS differences are detected on the router at run
+time: which service applies the Call Utilities settings (`mobifd` or `urcd`), which modem is
+present (`modem.usb_id auto`).
 
 ## Requirements
 
 - Linux x86-64, or Windows with Git Bash. The scripts are POSIX `sh`; run them from Git Bash
   on Windows.
-- Docker. The test bench needs **privileged** containers, to register `qemu-mips` through
-  `binfmt_misc`.
-- About 3 GB of disk: the CI image, two OpenWrt SDK volumes and the download cache `dl/`.
-- Internet access for the first run: OpenWrt SDK, package feeds and sources, RutOS firmware
-  image.
-
-## One-time preparation: RutOS root filesystem
-
-The `runtime` and `integration-rutos` stages check the embedded runtime against the **real**
-RutOS 7.14.5 root filesystem: libraries, symbols, opkg behaviour. Extract it once from the
-official Teltonika firmware image:
-
-```sh
-sh build/extract-rutos-rootfs.sh RUT36X_R_00.07.14.5 <MD5 published by Teltonika>
-```
-
-The script:
-
-1. downloads `RUT36X_R_00.07.14.5_WEBUI.bin` from Teltonika's firmware server;
-2. refuses it if its MD5 differs from the one published on the Teltonika wiki
-   (*RUT360 Firmware Downloads*);
-3. extracts its squashfs into `dl/firmware/rootfs-7.14.5/`.
-
-Nothing from the image is executed outside the emulated test bench.
+- Docker. The test bench needs **privileged** containers, to register `qemu-mips` and
+  `qemu-mipsel` through `binfmt_misc`.
+- About 6 GB of disk: the CI image, two OpenWrt SDK volumes per target and the download
+  cache `dl/`.
+- Internet access for the first run: OpenWrt SDKs, package feeds and sources, RutOS firmware
+  images.
 
 ## Running the CI
 
 ```sh
-sh ci/install-hooks.sh          # once per clone: pre-commit hook
-sh ci/run-local.sh              # all stages
-sh ci/run-local.sh lint unit    # selected stages
+sh ci/install-hooks.sh                     # once per clone: pre-commit hook
+sh ci/run-local.sh                         # all stages, all targets
+sh ci/run-local.sh -t rut951 lint unit     # selected stages, one target (-t all: every target)
 ```
 
-The first full run takes a while: about 10 to 15 minutes, plus 20 to 30 minutes for the first
-`runtime` stage, which builds the SDK feeds. Later runs reuse the Docker volumes and the
-`dl/` cache and take a few minutes. The exit code is the number of failed stages. Results and
-logs go to `out/ci/`.
+The first full run takes a while: about 10 to 15 minutes per target, plus 20 to 30 minutes
+for the first `runtime` stage of each target, which builds the SDK feeds. Later runs reuse
+the Docker volumes and the `dl/` cache and take a few minutes. The exit code is the number of
+failed stages. Results and logs go to `out/<target>/` and `out/<target>/ci/`.
+
+`lint`, `unit`, `sources` and `secrets` run once; the other stages run for each target.
 
 | Stage | What it does |
 |---|---|
-| `fetch` | Downloads and checks (SHA-256) the OpenWrt 21.02.7 SDK, the `malta-be` root filesystem used by the bench, and the official OpenWrt 21.02 packages of the fallback runtime (`ci/inputs.sha256`, `bundle.manifest`). Cached in `dl/`. |
-| `lint` | `sh -n` and `shellcheck -S error` on the shell scripts, `luac -p` on the Lua bridge, Python syntax, and `ci/check-webui.py`: web page ACL, no CDN, no inline script or style, no `innerHTML`. |
-| `unit` | Self-test of the SMS/USSD bridge (`rut360gw-sms selftest`): base64, shell quoting, `gsmctl` parsing, USSD decoding, JSON, SIM purge rules. |
+| `fetch` | Downloads and checks the OpenWrt 21.02.7 SDK of the target and, if any, the generic root filesystem used by the bench (SHA-256, `inputs.sha256`), the official OpenWrt 21.02 packages of the fallback runtime (SHA-256, `bundle.manifest`), and the official RutOS images of the target (MD5, `FIRMWARES`). Each RutOS image is extracted once into `dl/firmware/rootfs-<firmware>/`; nothing from it is executed outside the emulated test bench. |
+| `lint` | `sh -n` and `shellcheck -S error` on the shell scripts and the `target.conf` files, `luac -p` on the Lua code, Python syntax, and `ci/check-webui.py`: web page ACL, no CDN, no inline script or style, no `innerHTML`. |
+| `unit` | Self-test of the SMS/USSD bridge (`gsmgw-sms selftest`: base64, shell quoting, `gsmctl` parsing, USSD decoding, JSON, SIM purge rules) and of the web API module, with Lua 5.1 and with the interpreter of each target (LuaJIT 2.1 on RutOS 7.24). |
 | `sources` | Copies the pinned chan_quectel sources (`third_party/chan_quectel`, never modified) and applies `patches/0001-chan_quectel-rutos-coexistence.patch` into `work/`. |
-| `driver` | Builds `chan_quectel.so` with the OpenWrt 21.02.7 SDK (Docker volume `rut360-sdk`) against the official Asterisk 18 package. Also builds the two test shims of the bench. |
-| `runtime` | Builds Asterisk 18.15.1 and pjproject 2.12.1 **without OpenSSL** (OpenWrt 21.02 recipes, patches in `build/runtime/patches/`, separate volume `rut360-sdk-runtime`). It then assembles the embedded runtime (`build/runtime/assemble.py`). The stage **fails** if any library or symbol is missing on the RutOS root filesystem. Output: `out/runtime/runtime.tar.gz` and the report `runtime.txt`. |
-| `package` | Builds `rut360gw`, `rut360gw-runtime` and the WebUI archive **twice**. The SHA-256 sums must be identical. |
-| `integration` | QEMU bench on a generic OpenWrt 21.02 root filesystem, with the **fallback** runtime (official packages). See [Test bench](#test-bench). |
-| `integration-rutos` | The same bench on the extracted **RutOS 7.14.5** root filesystem, with the **embedded** runtime. A damaged archive must be refused. It then runs `tests/opkg-runtime-test.sh`: the firmware's own opkg installs and upgrades `rut360gw-runtime` on a simulated flash that is either too small or large enough, to test the free-space check. Skipped if no RutOS root filesystem is extracted. |
-| `secrets` | Searches tracked files for secrets (private keys, WireGuard and age keys, literal passwords in UCI and Asterisk files, tokens). Patterns come from `ci/secret-patterns.txt`, or from the file named by `RUT360GW_SECRET_PATTERNS` (e.g. your own list kept outside the repository). |
+| `driver` | Builds `chan_quectel.so` with the OpenWrt 21.02.7 SDK of the target (Docker volume `gsmgw-<target>-sdk`) against the official Asterisk 18 package. Also builds the two test shims of the bench. |
+| `runtime` | Builds Asterisk 18.15.1 and pjproject 2.12.1 **without OpenSSL** (OpenWrt 21.02 recipes, patches in `build/runtime/patches/`, separate volume `gsmgw-<target>-sdk-runtime`). It then assembles the embedded runtime (`build/runtime/assemble.py`). The stage **fails** if any library or symbol is missing on the root filesystem of any firmware of the target. Output: `out/<target>/runtime/runtime.tar.gz` and the report `runtime.txt`. |
+| `package` | Builds `gsmgw`, `gsmgw-runtime` and the WebUI archives **twice**. The SHA-256 sums must be identical. |
+| `integration` | QEMU bench on a generic OpenWrt 21.02 root filesystem of the same architecture (or, when none is published, on the first RutOS root filesystem of the target), with the **fallback** runtime (official packages). See [Test bench](#test-bench). |
+| `integration-rutos` | The same bench on the root filesystem of each RutOS firmware of the target, with the **embedded** runtime. A damaged archive must be refused. It then runs `tests/opkg-runtime-test.sh`: the firmware's own opkg installs and upgrades `gsmgw-runtime` and `gsmgw` on a simulated flash that is either too small or large enough (free-space checks), then removes `gsmgw` and checks that nothing is left. Run it together with `integration`, whose packages it reuses. |
+| `secrets` | Searches tracked files for secrets (private keys, WireGuard and age keys, literal passwords in UCI and Asterisk files, tokens). Patterns come from `ci/secret-patterns.txt`, or from the file named by `GSMGW_SECRET_PATTERNS` (e.g. your own list kept outside the repository). |
 
 The pre-commit hook works without Docker. It refuses settings and key files (`*.uci`, `*.env`,
 `*.key`, `*.pub`), lines that match the sensitive patterns, and shell scripts with syntax
 errors.
 
+A RutOS image can also be extracted on its own, for example after adding a firmware version:
+
+```sh
+sh build/extract-rutos-rootfs.sh rut360 RUT36X_R_00.07.14.5   # MD5 read from targets/rut360/FIRMWARES
+```
+
 ## Build outputs
 
 | File | Use |
 |---|---|
-| `out/rut360gw_<version>_mips_24kc.ipk` | Scripts, web page, driver. For `opkg install`. |
-| `out/rut360gw-runtime_<runtime version>_mips_24kc.ipk` | Embedded Asterisk runtime. A dependency of `rut360gw`. |
-| `out/rut360gw_<version>_RUT36X_R_00.07.14.5.tar.gz` | **WebUI archive** for *System > Package Manager*. It contains both `.ipk` files and a Teltonika `main` manifest. |
+| `out/<target>/gsmgw_<version>_<arch>.ipk` | Scripts, web page, driver. For `opkg install`. |
+| `out/<target>/gsmgw-runtime_<runtime version>_<arch>.ipk` | Embedded Asterisk runtime. A dependency of `gsmgw`. |
+| `out/<target>/gsmgw_<version>_<target>_<firmware>.tar.gz` | **WebUI archive** for *System > Package Manager*, e.g. `..._rut360_RUT36X_R_00.07.14.5.tar.gz`. It contains both `.ipk` files and a Teltonika `main` manifest. |
 
-The package version is `<x.y.z>-r<commit count>.g<commit>`. It increases with every commit,
-because the Package Manager only accepts a strictly newer version. The runtime version is in
-`build/runtime/VERSION`. Increase it whenever the runtime content changes: recipes, stubs,
-`modules.conf` or dependencies. Otherwise the WebUI considers the runtime up to date and
-skips it.
+The package version comes from `package/gsmgw/version.sh`:
 
-The packages can also be built directly, once the driver and the runtime exist:
+- `<x.y.z>-0` for a commit carrying the release tag `v<x.y.z>`: the published version;
+- `<x.y.z>-<n>.g<commit>` for a development build, `<n>` commits after the last release tag
+  (`git describe`);
+- followed by `.dirty` when the working tree has uncommitted changes, so that such a build is
+  never taken for the build of that commit.
+
+opkg orders these versions as expected: every development build of `<x.y.z>` comes after
+`<x.y.z>-0` and before the next release, and the Package Manager only accepts a strictly newer
+version. A source archive without git reads the version from the `VERSION` file at the top of the
+tree. The runtime version is in `build/runtime/VERSION`. Increase it
+whenever the runtime content changes: recipes, stubs, `modules.conf` or dependencies.
+Otherwise the WebUI considers the runtime up to date and skips it.
+
+The packages can also be built directly, once the driver and the runtime of the target exist:
 
 ```sh
-CHAN_SO=out/chan_quectel.so RUNTIME_TGZ=out/runtime/runtime.tar.gz sh package/rut360gw/build-ipk.sh out
+TARGET=rut951 CHAN_SO=out/rut951/chan_quectel.so RUNTIME_TGZ=out/rut951/runtime/runtime.tar.gz \
+  sh package/gsmgw/build-ipk.sh out/rut951
 ```
 
-Without `RUNTIME_TGZ`, only `rut360gw` is built. It has no runtime dependency and then uses
+Without `RUNTIME_TGZ`, only `gsmgw` is built. It has no runtime dependency and then uses
 the fallback download.
 
 ### WebUI archive format
@@ -92,26 +114,28 @@ The RutOS Package Manager refuses a bare `.ipk`. It expects a `tar.gz` containin
 
 - a `main` file with these fields:
   - `Package`, `Version`, `Router`, `Firmware`, `tlt_name`;
-  - `ipk_file: <file.ipk>:<sha256>`, required by RutOS 7.14;
+  - `ipk_file: <file.ipk>:<sha256>`, required since RutOS 7.14;
   - `ipk_deps: <file.ipk>:<sha256> ...`: packages installed before `ipk_file` in the same
-    opkg command, which is how `rut360gw-runtime` is delivered;
+    opkg command, which is how `gsmgw-runtime` is delivered;
 - the listed `.ipk` files.
 
-The SHA-256 is computed over `control.tar.gz` followed by `data.tar.gz`. `Firmware` must be
-identical to the router's `/etc/version`, so the archive is produced for each version listed
-in `package/rut360gw/FIRMWARES`.
+The SHA-256 is computed over `control.tar.gz` followed by `data.tar.gz`. `Router` must match
+the platform of the router (`/etc/board.json`) and `Firmware` must be identical to its
+`/etc/version`, so an archive is produced for each version listed in
+`targets/<target>/FIRMWARES`.
 
 ## Reproducibility
 
-The builds are reproducible: the same commit gives the same SHA-256 for every package.
+The builds are reproducible: the same commit gives the same SHA-256 for every package of a
+target.
 
 - Packages: fixed file modes, sorted entries, owner 0, timestamps taken from the last commit,
   `gzip -n`.
-- `out/runtime/runtime.tar.gz`: fixed order, owner 0, date of the last commit touching
-  `build/runtime` or `modules.conf`.
+- `out/<target>/runtime/runtime.tar.gz`: fixed order, owner 0, date of the last commit
+  touching `build/runtime` or `modules.conf`.
 - `chan_quectel.so`: pinned SDK and sources, so the build is identical from one run to the
   next.
-- Checksums of the delivered files: `/usr/share/rut360gw/SHA256SUMS` in the package.
+- Checksums of the delivered files: `/usr/share/gsmgw/SHA256SUMS` in the package.
 
 The `package` stage builds twice and compares the sums. To check a release, build the tagged
 commit and compare your sums with the published ones.
@@ -133,12 +157,12 @@ packaging. Enabling TLS, SRTP, UAC or an XML module requires revisiting the runt
 
 ## Test bench
 
-`tests/run-qemu-test.sh` runs the real packages under `qemu-mips` (user-mode emulation) in a
+`tests/run-qemu-test.sh` runs the real packages under `qemu-mips` or `qemu-mipsel` (user-mode emulation) in a
 privileged container. It needs no router, modem or SIP server.
 
 It uses:
 
-- **`tests/fake_eg06.py`**: a simulated EG06-E on pseudo-terminals. Like the real interface 3,
+- **`tests/fake_eg06.py`**: a simulated Quectel modem (EG06-E; the EC25 answers the same AT commands) on pseudo-terminals. Like the real interface 3,
   it sends no URCs. It simulates calls in both directions, late listing, refused hang-ups,
   index reuse, `+CME ERROR`, refused `AT+QPCMV?` after a reset, and a call left open at
   startup. It also checks that global modem settings are never changed.

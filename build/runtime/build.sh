@@ -10,6 +10,8 @@
 # Sources: those of the OpenWrt recipes (asterisk-18.15.1, pjproject-2.12.1, libsrtp...), downloaded
 # by the SDK and verified against each recipe's PKG_HASH.
 set -e
+# target (ci/target.conf, passed by ci/run-local.sh): RUT360 values by default
+ARCH=${ARCH:-mips_24kc}; TOOLCHAIN=${TOOLCHAIN:-toolchain-mips_24kc_gcc-8.4.0_musl}; CROSS=${CROSS:-mips-openwrt-linux-musl-}
 cd /sdk
 
 # 1. Recipes: the feed's original recipe (.rut360gw-orig copy made on the first run) + patch.
@@ -56,7 +58,7 @@ make -j"$(nproc)" package/pjproject/compile package/asterisk/compile V=s > /sdk/
 
 # 4. Built packages (exactly one version of each)
 mkdir -p /out/ipk
-for f in bin/packages/mips_24kc/telephony/asterisk*.ipk bin/packages/mips_24kc/telephony/libpj*.ipk; do
+for f in bin/packages/$ARCH/telephony/asterisk*.ipk bin/packages/$ARCH/telephony/libpj*.ipk; do
 	case "${f##*/}" in asterisk-chan-quectel*) continue ;; esac
 	cp "$f" /out/ipk/
 done
@@ -66,7 +68,7 @@ n=$(ls /out/ipk | sed 's/_.*//' | sort | uniq -d)
 # 5. Stub libraries: only the imported functions, never called in this configuration.
 #    --hash-style=sysv is mandatory: with only the gnu hash table, asterisk crashes on musl/MIPS.
 export STAGING_DIR=/sdk/staging_dir
-CC=/sdk/staging_dir/toolchain-mips_24kc_gcc-8.4.0_musl/bin/mips-openwrt-linux-musl-gcc
+CC=/sdk/staging_dir/$TOOLCHAIN/bin/${CROSS}gcc
 F="-Os -fPIC -shared -msoft-float -Wall -Wextra -s -Wl,--gc-sections -Wl,-z,norelro -Wl,--hash-style=sysv -Wl,--build-id=none"
 mkdir -p /out/stubs
 $CC $F -Wl,-soname,libxml2.so.2 -o /out/stubs/libxml2.so.2 /rt/stubs/xml2.c

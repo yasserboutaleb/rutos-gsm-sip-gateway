@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.3.0: gsmgw, two routers
+
+The project is renamed **`gsmgw`** (formerly `rut360gw`) and supports a second router: the
+**Teltonika RUT951** (RutOS 7.24.8, Quectel EC25). The RUT360 (RutOS 7.14.5, EG06-E) stays
+supported with the same code. Upgrading from `rut360gw` 0.2.x is done in two steps through the
+WebUI and keeps the settings: see [docs/MIGRATION.md](docs/MIGRATION.md).
+
+- **New name.** Packages `gsmgw` and `gsmgw-runtime`; `/etc/config/gsmgw` and `/etc/gsmgw`;
+  commands and services `gsmgw-*`; web page `http://<router>/gsmgw/`; ubus object `gsmgw`;
+  firewall rules `gsmgw_*`; log tag `gsmgw`; SIP `User-Agent: gsmgw`. The Package Manager shows
+  *GSM-SIP Gateway (gsmgw)*. The old address `/rut360gw/` goes away with `rut360gw`.
+- **Migration from `rut360gw`.** Installing `gsmgw` over `rut360gw` takes over its configuration,
+  the original RutOS values it saved and the record of relayed SMS, then stops and disables
+  `rut360gw`. `gsmgw-runtime` replaces `rut360gw-runtime` (opkg removes the old one first, which
+  also frees its flash space). The RutOS settings stay aligned: no mobile data cut. Removing
+  `rut360gw` afterwards restores nothing and leaves `gsmgw` untouched. Checked with the opkg of
+  both firmwares, from every version deployed so far, and on a RUT360 in service.
+- **RUT951 (RutOS 7.24.8, `mipsel_24kc`, Quectel EC25).** Same driver, voice over the modem's
+  serial port as on the RUT360. On RutOS 7.24, *Call Utilities* are applied by `urcd`: aligning
+  them restarts `urcd` only, without cutting mobile data or VoLTE. The bridge runs under LuaJIT,
+  RutOS 7.24's Lua. Both packages declare `Installed-Size: 0` and check the flash space
+  themselves (about 0.5 MB is left once the runtime is installed).
+- **Web page on two kinds of RutOS.** The page reaches the gateway through `/ubus` where the router
+  serves it (RutOS 7.14) and through the RutOS REST API `/api` otherwise (RutOS 7.24). It chooses by
+  itself; both lead to the same API, served by a small root daemon (`gsmgw-ubusd`) instead of an
+  rpcd plugin, which validates every value. Installing, upgrading or removing the package never
+  restarts the RutOS web server (on RutOS 7.24 it reloads its API routes on `SIGHUP`, as Teltonika's
+  own packages do), so the Package Manager's answer is never cut.
+- **Modem detected automatically** (`modem.usb_id auto`): EG06-E `2c7c:0306` or EC25 `2c7c:0125`.
+- **Version numbers.** A release is `X.Y.Z-0`; development builds are `X.Y.Z-N.g<commit>`.
+  WebUI archives are named `gsmgw_<version>_<target>_<firmware>.tar.gz`.
+- **Uninstall cleans the RAM.** The runtime extracted to RAM and the generated configuration
+  (it holds the SIP passwords) are removed at once, instead of at the next reboot.
+- **Dashboard during start-up.** The page shows *starting* until the modem is ready, instead of
+  errors.
+
 ## 0.2.3: long SMS fix
 
 The runtime is unchanged (18.15.1-4): the WebUI upgrade reinstalls only `rut360gw`, and the settings

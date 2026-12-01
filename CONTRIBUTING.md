@@ -6,15 +6,15 @@ Issues and pull requests are welcome.
 
 Please include:
 
-- the package version (`opkg list-installed | grep rut360gw`) and the RutOS firmware
+- the package version (`opkg list-installed | grep gsmgw`) and the RutOS firmware
   (`cat /etc/version`);
-- the output of `rut360gw-check`;
-- the relevant log lines (`logread -e rut360gw`, the **Logs** tab), and for SIP problems the
+- the output of `gsmgw-check`;
+- the relevant log lines (`logread -e gsmgw`, the **Logs** tab), and for SIP problems the
   server side of the exchange;
 - whether the SIM uses VoLTE, and the mode used (`register` or `ip`).
 
 **Remove all personal data first**: phone numbers, IMEI/IMSI/ICCID, public IP addresses,
-host names, passwords. `rut360gw-config show` already masks passwords.
+host names, passwords. `gsmgw-config show` already masks passwords.
 
 Security issues: see [docs/SECURITY.md](docs/SECURITY.md#reporting-a-vulnerability). Please
 do not open a public issue for them.
@@ -36,6 +36,6 @@ do not open a public issue for them.
 - Shell scripts must stay POSIX `sh` (BusyBox `ash` on the router). Lua must stay 5.1 with
   the standard library only.
 - Changes that affect the router (firmware support, AT commands, RutOS settings) should be
-  tested on a real RUT360. Say in the pull request what was tested on hardware.
+  tested on a real router (RUT360 or RUT951). Say in the pull request what was tested on hardware.
 
 By contributing, you agree that your contributions are licensed under GPL-2.0-only.

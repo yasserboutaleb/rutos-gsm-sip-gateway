@@ -1,0 +1,8 @@
+#!/bin/sh
+[ -n "$IPKG_INSTROOT" ] && exit 0
+/etc/init.d/gsmgw stop 2>/dev/null
+/etc/init.d/gsmgw disable 2>/dev/null
+# web page API daemon (ubus object gsmgw); restarted by the postinst of an upgrade
+/etc/init.d/gsmgw-api stop 2>/dev/null
+/etc/init.d/gsmgw-api disable 2>/dev/null
+exit 0
