@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.1: old names removed
+
+The runtime is unchanged (18.15.1-4): the WebUI upgrade reinstalls only `gsmgw`, and the settings
+are kept.
+
+- **Failure notices** sent to the SIP server (an SMS that could not be sent) now come from `gsmgw`
+  instead of `gsm-rut360`. Update a dialplan rule that matches the old sender.
+- **LAN SIP client**: the default username of a new installation is `gsmgw` instead of `rut360`.
+  An existing configuration keeps its username.
+- The modem driver reports its version as `5552c365-gsmgw.1` (build recipe renamed); the driver
+  code is unchanged.
+- Internal names and comments: AstDB family `gsmgwsms`, configuration template comments, test
+  scenario.
+
 ## 0.3.0: gsmgw, two routers
 
 The project is renamed **`gsmgw`** (formerly `rut360gw`) and supports a second router: the

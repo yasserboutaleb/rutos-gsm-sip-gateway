@@ -6,7 +6,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=asterisk-chan-quectel
 PKG_VERSION:=0.0.0-5552c365
-PKG_RELEASE:=rut360.1
+PKG_RELEASE:=gsmgw.1
 PKG_LICENSE:=GPL-2.0
 PKG_INSTALL:=1
 
@@ -31,7 +31,7 @@ define Build/Prepare
 		'SET(CHAN_SOURCE_VERSION "5552c365bfb319eed7cbbf6300a67028ab70db9e")' \
 		'SET(CHAN_SOURCE_TS 0)' \
 		'SET(CHAN_VER_MAJOR "0")' 'SET(CHAN_VER_MINOR "0")' 'SET(CHAN_VER_PATCH "0")' 'SET(CHAN_VER_TWEAK "0")' \
-		'SET(CHAN_STATUS "-5552c365-rut360.1")' \
+		'SET(CHAN_STATUS "-5552c365-gsmgw.1")' \
 		'SET(ASTERISK_VERSION_NUM "181501")' > $(PKG_BUILD_DIR)/pkg-vars.cmake
 endef
 

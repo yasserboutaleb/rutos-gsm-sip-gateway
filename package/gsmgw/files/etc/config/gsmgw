@@ -48,7 +48,7 @@ config server 'server'
 config sip 'local'
 	# LAN SIP client (e.g. Linphone at the office); empty password = disabled. Accepted only from
 	# the LAN subnet; the firewall limits LAN SIP to features.lan_sip_limit packets/s
-	option username 'rut360'
+	option username 'gsmgw'
 	option password ''
 
 config features 'features'

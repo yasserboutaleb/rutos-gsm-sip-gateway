@@ -86,7 +86,7 @@ case "$1" in
 list)
 	cat <<'EOF'
 {"status":{},"self_test":{},"get_config":{},"logs":{},"restart":{},"sms_list":{},"ussd_history":{},"ussd_cancel":{},"ussd_clear":{},
- "set_config":{"enabled":"1","country":"fr","sms_bridge":"1","sms_purge":"1","sms_purge_delay":"300","ussd":"1","ringback":"network","manage_rutos":"1","gsm_in":"auto","server_enabled":"1","server_mode":"register","server_host":"pbx","server_port":"5060","server_username":"gw","server_password":"x","server_extension":"101","server_local_address":"10.8.0.2","local_username":"rut360","local_password":"x","local_disable":"0"},
+ "set_config":{"enabled":"1","country":"fr","sms_bridge":"1","sms_purge":"1","sms_purge_delay":"300","ussd":"1","ringback":"network","manage_rutos":"1","gsm_in":"auto","server_enabled":"1","server_mode":"register","server_host":"pbx","server_port":"5060","server_username":"gw","server_password":"x","server_extension":"101","server_local_address":"10.8.0.2","local_username":"gsmgw","local_password":"x","local_disable":"0"},
  "regen_secret":{"which":"local"},
  "sms_delete":{"index":"3"},
  "ussd_send":{"request":"*600#"},
@@ -166,7 +166,7 @@ call)
 		json_add_string server_password "$(srv password '')"
 		json_add_string server_extension "$(srv extension '')"
 		json_add_string server_local_address "$(srv local_address '')"
-		json_add_string local_username "$(get local.username rut360)"
+		json_add_string local_username "$(get local.username gsmgw)"
 		json_add_string local_password "$(get local.password '')"
 		json_add_string lan_ip "$(uci -q get network.lan.ipaddr)"
 		json_add_array countries; for c in $(countries); do json_add_string "" "$c"; done; json_close_array

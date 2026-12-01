@@ -4,7 +4,7 @@ set -e
 cd /sdk
 # The 21.02 SDK ships CMake 3.19.8; chan_quectel needs >= 3.20 -> use Debian bookworm's CMake 3.25
 [ -x /usr/bin/cmake ] && ln -sf /usr/bin/cmake /sdk/staging_dir/host/bin/cmake
-rm -rf package/asterisk-chan-quectel && cp -r /pkg/asterisk-chan-quectel-rut360 package/asterisk-chan-quectel
+rm -rf package/asterisk-chan-quectel && cp -r /pkg/asterisk-chan-quectel-gsmgw package/asterisk-chan-quectel
 if [ ! -f .config.done ]; then
   cat > .config <<CFG
 # CONFIG_ALL is not set
