@@ -107,7 +107,7 @@ Then configure your SIP server as described in [docs/SIP-SERVER.md](docs/SIP-SER
 
 ## Status
 
-Version **0.3.0**. The project was called `rut360gw` up to 0.2.3. The gateway handles **one GSM
+Version **0.3.1**. The project was called `rut360gw` up to 0.2.3. The gateway handles **one GSM
 call at a time**. It has run in production on RUT360 routers since version 0.1.0, and was
 validated on a RUT951 in the lab. Every build is tested for each router on an emulated bench
 (QEMU, simulated modem and SIP server), on the real RutOS root filesystem of each supported

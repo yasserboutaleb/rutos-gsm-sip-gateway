@@ -74,7 +74,7 @@ load() {
 		[ -n "$LOCAL_ADDR" ] || LOCAL_ADDR=$(get vps.local_address "")
 		SERVER_EXT=$(get vps.extension 102); SERVER_CODEC=$(get vps.codec ulaw)
 	fi
-	SIP_USER=$(get local.username rut360); SIP_PASSWORD=$(get local.password "")
+	SIP_USER=$(get local.username gsmgw); SIP_PASSWORD=$(get local.password "")
 	LOCAL_ON=0; [ -n "$SIP_PASSWORD" ] && LOCAL_ON=1
 	GSM_IN=$(get features.gsm_in auto)
 	LAN_SIP_LIMIT=$(get features.lan_sip_limit 20)

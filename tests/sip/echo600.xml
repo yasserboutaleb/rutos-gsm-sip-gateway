@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="ISO-8859-1" ?>
 <!-- Authenticated call to extension 600 (Echo) of the gateway: checks PJSIP + RTP without GSM cost.
-     sipp -sf echo600.xml -s 600 -au <user> -ap <pass> -m 1 <rut360>:5060 -->
-<scenario name="rut360 echo 600">
+     sipp -sf echo600.xml -s 600 -au <user> -ap <pass> -m 1 <router>:5060 -->
+<scenario name="gsmgw echo 600">
   <send retrans="500"><![CDATA[
 INVITE sip:[service]@[remote_ip]:[remote_port] SIP/2.0
 Via: SIP/2.0/[transport] [local_ip]:[local_port];branch=[branch];rport

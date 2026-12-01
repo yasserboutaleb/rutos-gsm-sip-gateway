@@ -271,26 +271,26 @@ local function forward_text(body, sender, tag)
 	if sender == "" then sender = "unknown" end
 	local pieces, sent = text_pieces(body)
 	if #sent < #body then log(string.format("text of %d bytes truncated to %d bytes", #body, #sent)) end
-	local keys, stored = { id .. "_from" }, (ast_cmd("database put rut360sms " .. id .. "_from " .. sender) or ""):match("successfully")
+	local keys, stored = { id .. "_from" }, (ast_cmd("database put gsmgwsms " .. id .. "_from " .. sender) or ""):match("successfully")
 	for i, p in ipairs(pieces) do
 		if not stored then break end
 		local k = id .. "_b" .. (i - 1)
 		keys[#keys + 1] = k
-		stored = (ast_cmd("database put rut360sms " .. k .. " " .. p) or ""):match("successfully")
+		stored = (ast_cmd("database put gsmgwsms " .. k .. " " .. p) or ""):match("successfully")
 	end
 	local status = ""
 	if stored then
 		ast_cmd("channel originate Local/" .. id .. "@sms-to-sip application Wait 1")
 		for _ = 1, STATUS_WAIT_S do
 			os.execute("sleep 1")
-			status = (ast_cmd("database get rut360sms " .. id .. "_status") or ""):match("Value:%s*(%S+)") or ""
+			status = (ast_cmd("database get gsmgwsms " .. id .. "_status") or ""):match("Value:%s*(%S+)") or ""
 			if status ~= "" then keys[#keys + 1] = id .. "_status"; break end
 		end
 	else
 		status = "NOT-STORED"
 		log("text not handed to Asterisk (AstDB write refused): not sent")
 	end
-	for _, k in ipairs(keys) do ast_cmd("database del rut360sms " .. k) end
+	for _, k in ipairs(keys) do ast_cmd("database del gsmgwsms " .. k) end
 	return status == "SUCCESS", status
 end
 
@@ -588,7 +588,7 @@ local function cmd_selftest()
 	local id = "1794409860x0a1b2c3d"
 	local function fits(pieces)
 		for i, p in ipairs(pieces) do
-			if #("database put rut360sms " .. id .. "_b" .. (i - 1) .. " " .. p) > CLI_MAX then return false end
+			if #("database put gsmgwsms " .. id .. "_b" .. (i - 1) .. " " .. p) > CLI_MAX then return false end
 		end
 		return #pieces <= TEXT_PIECES
 	end

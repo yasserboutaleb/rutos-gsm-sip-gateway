@@ -21,7 +21,7 @@ Example values used on this page:
 | Server -> gateway: **outgoing call** | `INVITE sip:<number>@<gateway>` | Number: digits, optionally with a leading `+` (pattern `[+0-9]...`). Dialled for up to 120 s. Ringback: see `features.ringback`. |
 | Server -> gateway: **USSD** | `INVITE sip:*<code>#@<gateway>` | Request user starting with `*` or `#`, containing only digits, `*` and `#` (`%23` is accepted for `#`). The gateway answers, plays a short beep, hangs up, and sends the network's reply as a `MESSAGE` to `server.extension`. |
 | Server -> gateway: **echo test** | `INVITE sip:9600@<gateway>` | The gateway answers and echoes the audio back, without using the mobile network. It checks the server <-> gateway audio path. |
-| Gateway -> server: **received SMS** | `MESSAGE sip:<server.extension>@<server.host>` | Body: `SMS from <sender> (<date>):` followed by the text. **register**: `From: "<sender>" <sip:<username>@<server.host>>`, the sender is the display name, and the gateway answers digest challenges. **ip**: `From: <sip:<sender>@<server.local_address>>`. USSD replies use the sender `ussd`. Failure notices use the sender `gsm-rut360`. |
+| Gateway -> server: **received SMS** | `MESSAGE sip:<server.extension>@<server.host>` | Body: `SMS from <sender> (<date>):` followed by the text. **register**: `From: "<sender>" <sip:<username>@<server.host>>`, the sender is the display name, and the gateway answers digest challenges. **ip**: `From: <sip:<sender>@<server.local_address>>`. USSD replies use the sender `ussd`. Failure notices use the sender `gsmgw` (`gsm-rut360` up to 0.3.0). |
 | Server -> gateway: **SMS to send** | `MESSAGE sip:<number>@<gateway>` | The body is sent as an SMS to `<number>` (digits and an optional `+`). If sending fails, the gateway sends back a `MESSAGE` *"SMS to <number> could not be sent"*. |
 | Gateway -> server | `REGISTER` (**register** mode only) | Every 300 s, `Contact` with a `line` parameter. Retried every 60 s after a failure, and every 600 s after a 403. |
 | Gateway -> server | `OPTIONS` | Every 60 s (qualify). |
@@ -136,7 +136,7 @@ exten => 101,1,NoOp(GSM call from ${CALLERID(name)})
 ; ---- SMS and USSD replies coming from the gateway -> softphone 101
 [from-gw1-msg]
 exten => 101,1,Set(F=${MESSAGE(from)})
- ; register mode: the sender (number, "ussd" or "gsm-rut360") is the display name
+ ; register mode: the sender (number, "ussd" or "gsmgw") is the display name
  same => n,Set(SENDER=${FILTER(0-9a-zA-Z+,${CUT(F,<,1)})})
  ; From = <sip:sender@pbx>, so that the softphone's reply goes back to that number
  same => n,MessageSend(pjsip:101,<sip:${SENDER}@pbx.example.com>)

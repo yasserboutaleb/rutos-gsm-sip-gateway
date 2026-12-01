@@ -94,7 +94,7 @@ It does not need a SIP server.
 | Setting | Value |
 |---|---|
 | SIP server / domain | the router's LAN address, UDP port 5060 |
-| Username | `local.username` (default `rut360`) |
+| Username | `local.username` (default `gsmgw`; `rut360` up to 0.3.0) |
 | Password | **Settings > LAN SIP client** (empty = client disabled) |
 
 The gateway accepts this client only from the LAN subnet. The softphone can:
@@ -224,7 +224,7 @@ Serial ports are found by USB interface number, not by `ttyUSBn` name. Check the
 
 | Option | Default | Meaning |
 |---|---|---|
-| `local.username` | `rut360` | Username of the LAN softphone. |
+| `local.username` | `gsmgw` | Username of the LAN softphone (`rut360` up to 0.3.0). |
 | `local.password` | *(empty)* | Its password. Empty = LAN client disabled. The web page generates a random one (*Generate new password*). It must not contain `\|`, `;`, `\` or a newline. |
 
 ### `features`

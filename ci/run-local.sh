@@ -98,7 +98,7 @@ lint)
 	# renaming rut360gw -> gsmgw (P4): the former name only where gsmgw takes over from it. In any form:
 	# "[r]ut360gw-sms" (escaped for grep) slipped through the renaming, and the page showed the running SMS
 	# bridge as stopped (lab RUT360, 2026-12-01)
-	left=$(cd "$REPO" && git grep -n -i "ut360gw" -- package/gsmgw scripts | grep -v -E "^package/gsmgw/CONTROL/postinst:|^package/gsmgw/CONTROL/preinst:|^package/gsmgw/CONTROL-runtime/control:|^package/gsmgw/CONTROL/postrm:[0-9]+:.*origin: see postinst|^scripts/releve-rut951.sh:" || true)
+	left=$(cd "$REPO" && git grep -n -i -E "ut360gw|rut360sms|gsm-rut360" -- package/gsmgw scripts | grep -v -E "^package/gsmgw/CONTROL/postinst:|^package/gsmgw/CONTROL/preinst:|^package/gsmgw/CONTROL-runtime/control:|^package/gsmgw/CONTROL/postrm:[0-9]+:.*origin: see postinst|^scripts/releve-rut951.sh:" || true)
 	if [ -n "$left" ]; then echo "former name rut360gw left in the package or the scripts:"; echo "$left"; ko lint; continue; fi
 	echo "$(echo $SH_FILES | wc -w) .sh scripts"
 	if drun -e SH_FILES="$SH_FILES" $IMG sh -c '
