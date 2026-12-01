@@ -1,0 +1,63 @@
+#!/bin/sh
+[ -n "$IPKG_INSTROOT" ] && exit 0
+# Uninstall only (the files are still there on an upgrade): web page permission and API route gone. As
+# Teltonika's own API packages do: session ACLs reloaded, then SIGHUP to uhttpd where it reloads its
+# plugins (routes) WITHOUT restarting (see postinst: on RutOS 7.14.5 SIGHUP stops it).
+if [ ! -e /usr/local/usr/sbin/gsmgw-ubusd ] && [ ! -e /usr/sbin/gsmgw-ubusd ]; then
+	killall -HUP ubusd 2>/dev/null
+	ubus call session reload_acls >/dev/null 2>&1 || /etc/init.d/session reload 2>/dev/null
+	grep -q 'Plugin reloaded' /usr/sbin/uhttpd 2>/dev/null && killall -q -1 uhttpd 2>/dev/null
+fi
+
+# Uninstall (not upgrade: the package files are then gone): put back the original
+# RutOS settings saved by gsmgw-rutos align (Call Utilities, e-mail forwarding,
+# update checks). Logic copied here because gsmgw-rutos has just been removed.
+ORIG=/etc/gsmgw/rutos.orig
+if [ ! -x /usr/local/usr/sbin/gsmgw-config ] && [ ! -x /usr/sbin/gsmgw-config ] && [ -s "$ORIG" ]; then
+	while IFS='=' read -r k v; do
+		[ -n "$k" ] || continue
+		if [ "$v" = "<absent>" ]; then uci -q delete "$k"; else uci set "$k=$v"; fi
+		uci commit "${k%%.*}"
+	done < "$ORIG"
+	# RutOS 7.24: urcd applies call_utils and is restarted alone (no data interruption);
+	# 7.14: mobifd keeps call_utils in memory -> reload (data/VoLTE ~1-2 min)
+	if grep -q '^call_utils\.' "$ORIG"; then
+		if grep -q call_utils /etc/init.d/urcd 2>/dev/null; then
+			/etc/init.d/urcd reload >/dev/null 2>&1
+		elif ubus list mobifd >/dev/null 2>&1; then
+			( sleep 2; ubus call mobifd reload '{"cfg_hash_check":true}' ) </dev/null >/dev/null 2>&1 &
+		fi
+	fi
+	# FOTA check: cron entry reinstalled by its service
+	grep -q '^rut_fota\.' "$ORIG" && [ -x /etc/init.d/rut_fota ] && /etc/init.d/rut_fota restart >/dev/null 2>&1
+	logger -t gsmgw "uninstall: original RutOS settings restored ($(tr '\n' ' ' < "$ORIG"))"
+	rm -f "$ORIG"
+fi
+# Uninstall: remove the firewall rules added by gsmgw-fw (LAN SIP limit,
+# anti-spoofing), then the empty directories opkg leaves behind (rmdir: empty ones only)
+if [ ! -x /usr/local/usr/sbin/gsmgw-config ] && [ ! -x /usr/sbin/gsmgw-config ]; then
+	fw=0
+	for r in gsmgw_antispoof gsmgw_sip_lan gsmgw_sip_lan_drop; do
+		uci -q get "firewall.$r" >/dev/null && { uci -q delete "firewall.$r"; fw=1; }
+	done
+	[ "$fw" = 1 ] && { uci commit firewall; /etc/init.d/firewall reload >/dev/null 2>&1; logger -t gsmgw "uninstall: LAN firewall rules removed"; }
+	# RAM (B8, RUT951 2026-11-27): the runtime extracted at start (~4.4 MB) and the generated
+	# configuration (it holds the SIP passwords) stayed until the next reboot. Fixed paths only.
+	rm -rf /tmp/gsmgw /var/run/gsmgw
+	# files the gateway writes in flash (record of relayed SMS); /etc/gsmgw itself goes only if
+	# nothing else is left in it (a file the user added, e.g. "mirrors", is kept)
+	rm -f /etc/gsmgw/sms.seen /etc/gsmgw/sms.seen.tmp /etc/gsmgw/origin   # origin: see postinst (taking over from rut360gw)
+	# empty directories opkg leaves behind, deepest first. rmdir removes empty ones only; the RutOS
+	# busybox find has no -exec, so the "find ... -exec rmdir" used up to r157 removed nothing.
+	for p in /usr/local ""; do
+		# (usr/share/gsmgw stays while gsmgw-runtime, which also installs there, is kept)
+		for d in usr/share/gsmgw/templates usr/share/gsmgw/modules usr/share/gsmgw usr/libexec/gsmgw \
+			www/local/www/gsmgw www/local/www www/local www/gsmgw etc/gsmgw; do
+			[ -d "$p/$d" ] && rmdir "$p/$d" 2>/dev/null
+		done
+	done
+	logger -t gsmgw "uninstall: runtime and generated files removed from RAM"
+	# opkg removes /etc/config/gsmgw itself (conffile). Not touched: the network.wg_vps tunnel
+	# of the private VPS setup, if any (docs/INSTALL.md).
+fi
+exit 0

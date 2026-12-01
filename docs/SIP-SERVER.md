@@ -68,7 +68,7 @@ type = endpoint
 context = from-gw1                 ; incoming GSM calls
 message_context = from-gw1-msg     ; received SMS and USSD replies
 disallow = all
-allow = ulaw                       ; same as rut360gw.server.codec
+allow = ulaw                       ; same as gsmgw.server.codec
 auth = gw1-auth
 aors = gw1
 direct_media = no
@@ -121,7 +121,7 @@ remove_existing = yes
 ### `extensions.conf` (server)
 
 ```ini
-; ---- calls coming from the gateway (incoming GSM calls): Request-URI user = rut360gw.server.extension
+; ---- calls coming from the gateway (incoming GSM calls): Request-URI user = gsmgw.server.extension
 [from-gw1]
 exten => 101,1,NoOp(GSM call from ${CALLERID(name)})
  ; register mode: From user = gw1, caller number = display name (also in P-Asserted-Identity)

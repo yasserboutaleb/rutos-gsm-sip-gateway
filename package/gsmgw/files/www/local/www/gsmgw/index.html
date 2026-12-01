@@ -1,0 +1,12 @@
+<!doctype html>
+<!-- RutOS 7.14: the web server redirects "/gsmgw" (no trailing slash) to "/local/www/gsmgw/"
+     (real path /usr/local/www/gsmgw, minus the length of "/www"). This page, served at that wrong
+     address, points to the right one. No inline script or style (RutOS CSP). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="0; url=/gsmgw/">
+<title>GSM Gateway</title>
+</head>
+<body><p><a href="/gsmgw/">GSM Gateway</a></p></body>
+</html>

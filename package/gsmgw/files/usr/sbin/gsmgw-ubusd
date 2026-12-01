@@ -1,0 +1,74 @@
+#!/usr/bin/lua
+-- gsmgw-ubusd — ubus object "gsmgw": the web page API, for RutOS 7.24 (RUT951).
+--
+-- RutOS 7.24 runs rpcd as the unprivileged user "rpcd" and removed the /ubus HTTP endpoint. The page
+-- now signs in through the WebUI REST API (/api/login) and calls POST /api/gsmgw/actions/call; that
+-- API module (usr/lib/lua/api/services/gsmgw.lua) runs as the user "uhttpd" and calls this ubus
+-- object. This daemon runs as root (procd service gsmgw-api) and hands every call to the API
+-- script /usr/libexec/gsmgw/api (rpcd exec plugin protocol: "list", "call <method>" with the JSON
+-- arguments on stdin), which validates every argument itself.
+-- Only the uhttpd user (and root) may call the object: ubusd ACL usr/share/acl.d/gsmgw.json.
+-- One call at a time (the page makes short calls; a self-test takes a few seconds).
+-- Written for Lua 5.1 and LuaJIT 2.1 (RutOS 7.24: /usr/bin/lua -> luajit).
+
+require "uloop"
+local ubus = require "ubus"
+local jsonc = require "luci.jsonc"
+
+local function exists(p) local f = io.open(p, "r"); if f then f:close(); return true end return false end
+local P = exists("/usr/local/usr/libexec/gsmgw/api") and "/usr/local" or ""
+local API = P .. "/usr/libexec/gsmgw/api"
+local TMP = "/tmp/gsmgw-api"
+
+local function run(cmd)
+	local f = io.popen(cmd)
+	if not f then return "" end
+	local out = f:read("*a") or ""
+	f:close()
+	return out
+end
+
+os.execute("mkdir -p " .. TMP .. " && chmod 700 " .. TMP)
+local methods = jsonc.parse(run(API .. " list 2>/dev/null"))
+if type(methods) ~= "table" then
+	io.stderr:write("gsmgw-ubusd: no method list from " .. API .. "\n")
+	os.exit(1)
+end
+
+uloop.init()
+local conn = ubus.connect()
+if not conn then
+	io.stderr:write("gsmgw-ubusd: cannot connect to ubus\n")
+	os.exit(1)
+end
+
+local seq = 0
+local function handler(name)
+	return function(req, msg)
+		-- arguments in a root-only file (they may hold a password), never on a command line
+		seq = seq + 1
+		local f = TMP .. "/in." .. seq
+		local h = io.open(f, "w")
+		local res
+		if h then
+			h:write(jsonc.stringify(type(msg) == "table" and msg or {}) or "{}", "\n")
+			h:close()
+			res = jsonc.parse(run(API .. " call " .. name .. " < " .. f .. " 2>/dev/null"))
+			os.remove(f)
+		end
+		if type(res) ~= "table" then res = { ok = false, error = "no valid reply from the gateway API (" .. name .. ")" } end
+		conn:reply(req, res)
+	end
+end
+
+local ubus_type = { string = ubus.STRING, number = ubus.INT32, boolean = ubus.BOOLEAN, table = ubus.TABLE }
+local obj = {}
+for name, sig in pairs(methods) do
+	if type(name) == "string" and name:match("^[a-z_]+$") then
+		local policy = {}
+		for k, v in pairs(type(sig) == "table" and sig or {}) do policy[k] = ubus_type[type(v)] or ubus.STRING end
+		obj[name] = { handler(name), policy }
+	end
+end
+conn:add({ gsmgw = obj })
+uloop.run()

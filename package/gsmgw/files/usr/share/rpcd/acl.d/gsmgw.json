@@ -1,0 +1,24 @@
+{
+	"gsmgw": {
+		"description": "gsmgw GSM gateway: methods of the API script (ubus object gsmgw, page http://<router>/gsmgw/)",
+		"read": {
+			"ubus": {
+				"gsmgw": [ "status", "self_test", "get_config", "logs", "sms_list", "ussd_history" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"gsmgw": [ "set_config", "restart", "regen_secret", "sms_delete", "ussd_send", "ussd_cancel", "ussd_clear", "fix_call_utils" ]
+			}
+		}
+	},
+	"services/gsmgw": {
+		"description": "gsmgw GSM gateway: web page API (RutOS 7.24, POST /api/gsmgw/actions/call)",
+		"read": {
+			"api": [ "/gsmgw/*" ]
+		},
+		"write": {
+			"api": [ "/gsmgw/*" ]
+		}
+	}
+}

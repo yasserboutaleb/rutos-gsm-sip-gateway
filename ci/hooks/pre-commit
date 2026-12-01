@@ -1,12 +1,12 @@
 #!/bin/sh
-# rut360gw pre-commit — quick checks before each commit (no Docker):
+# gsmgw pre-commit — quick checks before each commit (no Docker):
 #   1. no settings/secrets file (.uci, .env, .key, .pub, _private*) added;
 #   2. no sensitive pattern in the ADDED content (patterns from the file named by
-#      RUT360GW_SECRET_PATTERNS, otherwise the built-in list ci/secret-patterns.txt);
+#      GSMGW_SECRET_PATTERNS, otherwise the built-in list ci/secret-patterns.txt);
 #   3. syntax of the modified shell scripts (sh -n).
 # Install: sh ci/install-hooks.sh    Exceptional bypass: git commit --no-verify
 REPO=$(git rev-parse --show-toplevel)
-PATTERNS=${RUT360GW_SECRET_PATTERNS:-$REPO/ci/secret-patterns.txt}
+PATTERNS=${GSMGW_SECRET_PATTERNS:-$REPO/ci/secret-patterns.txt}
 # built-in list only: obvious test fixtures are not secrets (same rule as ci/run-local.sh)
 ALLOW='^$'; [ "$PATTERNS" = "$REPO/ci/secret-patterns.txt" ] && ALLOW="'(test|example|dummy|changeme)[^']*'"
 err=0

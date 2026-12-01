@@ -46,7 +46,7 @@ printf '>> signal\n'; gsmctl -q 2>&1
 printf '>> temperature x0.1C\n'; gsmctl -c 2>&1
 
 printf '\n=== RUTOS SERVICES RELATED TO THE MODEM ===\n'
-ps w | grep -E 'gsmd|mobifd|modem_trackd|qmuxtrack|call_utils|sms|asterisk|rut360gw' | grep -v grep
+ps w | grep -E 'gsmd|mobifd|modem_trackd|qmuxtrack|call_utils|sms|asterisk|gsmgw' | grep -v grep
 uci show call_utils 2>/dev/null
 uci show simcard 2>/dev/null
 
@@ -55,5 +55,5 @@ ip -br addr; ip route
 wg show interfaces 2>/dev/null
 
 printf '\n=== SOFTWARE ===\n'
-opkg list-installed 2>/dev/null | grep -i -E 'asterisk|alsa|pj|uclibcxx|jansson|xml2|edit|sqlite|wireguard|rut360gw'
+opkg list-installed 2>/dev/null | grep -i -E 'asterisk|alsa|pj|uclibcxx|jansson|xml2|edit|sqlite|wireguard|gsmgw'
 } 2>&1 | redact

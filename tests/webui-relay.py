@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Development relay for the rut360gw web page (package/.../www/rut360gw/).
+"""Development relay for the gsmgw web page (package/.../www/gsmgw/).
 
-Serves the page locally (http://localhost:8088/rut360gw/) and relays its JSON-RPC /ubus calls
+Serves the page locally (http://localhost:8088/gsmgw/) and relays its JSON-RPC /ubus calls
 to a REAL router, without ever handling the web interface password:
   - `session.login` / `session.destroy` are simulated;
   - default mode: the other calls go to http://<ROUTER>/ubus with a session created over SSH
-    (`ubus call session create` + `session grant` limited to the rut360gw object);
-  - MODULE mode (PLUGIN_DIR variable): calls to the rut360gw object run the IN-DEVELOPMENT
+    (`ubus call session create` + `session grant` limited to the gsmgw object);
+  - MODULE mode (PLUGIN_DIR variable): calls to the gsmgw object run the IN-DEVELOPMENT
     version of the rpcd module, copied to PLUGIN_DIR on the router (/tmp), over SSH, without
     installing anything. Read methods are real; write methods are SIMULATED (no change on the
     router), except USSD, run as a dry run (file PLUGIN_DIR/ussd.dryrun: no radio request).
@@ -34,8 +34,8 @@ CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src * 'self'
 
 
 def run_plugin(method, args):
-    env = (f"RUT360GW_SMS_BIN={PLUGIN_DIR}/sms RUT360GW_USSD_HIST={PLUGIN_DIR}/hist "
-           f"RUT360GW_USSD_DRYRUN={PLUGIN_DIR}/ussd.dryrun")
+    env = (f"GSMGW_SMS_BIN={PLUGIN_DIR}/sms GSMGW_USSD_HIST={PLUGIN_DIR}/hist "
+           f"GSMGW_USSD_DRYRUN={PLUGIN_DIR}/ussd.dryrun")
     cmd = ["ssh", "-i", SSH_KEY, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new",
            "-o", "LogLevel=ERROR", f"root@{ROUTER}", f"{env} sh {PLUGIN_DIR}/plugin call {method}"]
     out = subprocess.run(cmd, input=json.dumps(args).encode(), capture_output=True, timeout=90).stdout
@@ -68,7 +68,7 @@ class Relay(SimpleHTTPRequestHandler):
         if len(params) >= 3 and params[1] == "session" and params[2] in ("login", "destroy"):
             self.reply(req, [0, {"ubus_rpc_session": SID}])
             return
-        if PLUGIN_DIR and len(params) >= 4 and params[1] == "rut360gw":
+        if PLUGIN_DIR and len(params) >= 4 and params[1] == "gsmgw":
             method, args = params[2], params[3] or {}
             if method in READ or method in DRYRUN_OK:
                 self.reply(req, [0, run_plugin(method, args)])
@@ -91,5 +91,5 @@ class Relay(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"page: http://localhost:8088/rut360gw/  ->  router {ROUTER}" + (f" (module {PLUGIN_DIR})" if PLUGIN_DIR else ""))
+    print(f"page: http://localhost:8088/gsmgw/  ->  router {ROUTER}" + (f" (module {PLUGIN_DIR})" if PLUGIN_DIR else ""))
     ThreadingHTTPServer(("0.0.0.0", 8088), Relay).serve_forever()

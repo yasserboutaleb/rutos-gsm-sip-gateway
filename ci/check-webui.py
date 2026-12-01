@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Static checks of the web interface (lint stage of ci/run-local.sh).
 
-- rpcd ACL: valid JSON, limited to the rut360gw object, methods present in the rpcd module.
+- ACL: valid JSON, limited to the gsmgw object, methods present in the API script.
 - Page (index.html + app.js + app.css):
   * compatible with the Content-Security-Policy sent by RutOS uhttpd
     (script-src/style-src 'self' + a few Teltonika hashes): NO inline <script> or <style>,
@@ -14,18 +14,18 @@ import json
 import re
 import sys
 
-WWW = "package/rut360gw/files/www/rut360gw/"
-ACL = "package/rut360gw/files/usr/share/rpcd/acl.d/rut360gw.json"
-PLUGIN = "package/rut360gw/files/usr/libexec/rpcd/rut360gw"
+WWW = "package/gsmgw/files/www/gsmgw/"
+ACL = "package/gsmgw/files/usr/share/rpcd/acl.d/gsmgw.json"
+PLUGIN = "package/gsmgw/files/usr/libexec/gsmgw/api"
 err = []
 
-acl = json.load(open(ACL, encoding="utf-8"))["rut360gw"]
+acl = json.load(open(ACL, encoding="utf-8"))["gsmgw"]
 allowed = set()
 for mode in ("read", "write"):
     objs = acl.get(mode, {}).get("ubus", {})
-    if set(objs) != {"rut360gw"}:
-        err.append(f"ACL {mode}: ubus objects other than rut360gw: {sorted(objs)}")
-    allowed |= set(objs.get("rut360gw", []))
+    if set(objs) != {"gsmgw"}:
+        err.append(f"ACL {mode}: ubus objects other than gsmgw: {sorted(objs)}")
+    allowed |= set(objs.get("gsmgw", []))
 
 html = open(WWW + "index.html", encoding="utf-8").read()
 js = open(WWW + "app.js", encoding="utf-8").read()

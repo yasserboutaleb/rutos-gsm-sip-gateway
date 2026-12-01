@@ -1,0 +1,8 @@
+# RUT951 (platform RUT9M): RutOS firmwares for which a WebUI (Package Manager) archive is produced.
+# The Package Manager requires "Firmware:" to be IDENTICAL to the router's /etc/version: one archive
+# per version. RutOS 7.24.8 only. Automatic updates are frozen by gsmgw-rutos (RutOS FOTA and
+# modem notification).
+# MD5 of the official image as published by Teltonika (wiki "RUT9M Firmware checksum list"), checked
+# by build/extract-rutos-rootfs.sh before the rootfs is extracted for the QEMU bench.
+# <RutOS version>            <MD5 of <version>_WEBUI.bin>       <status>
+RUT9M_R_00.07.24.8           593b8104bc170f24461e06f1001d53db   validated (QEMU bench and lab router, 2026-11-29)

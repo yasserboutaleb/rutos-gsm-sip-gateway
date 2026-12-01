@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fake SIP server (Asterisk/FreePBX) for the bench: "register" mode of rut360gw.
+"""Fake SIP server (Asterisk/FreePBX) for the bench: "register" mode of gsmgw.
 
 UDP, a single gateway. Requires digest authentication (MD5) for REGISTER and MESSAGE, like a
 PBX, with the account given as argument. Logs every request received to the log file:
