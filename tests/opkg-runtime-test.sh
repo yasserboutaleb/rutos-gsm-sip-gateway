@@ -140,6 +140,14 @@ if [ -n "$GW" ]; then
 	inr "test -s $AR" || res="$res, runtime archive (other package) removed"
 	ck "gsmgw uninstall: nothing left in RAM (runtime, generated files) nor in flash, user file and runtime package kept" "$res"
 	grep -q uhttpd /res/14.out && echo "   (opkg remove output mentions uhttpd)"
+	# then the runtime (the WebUI removes both): /usr/share/gsmgw, emptied by it, stayed (lab RUT360, 0.3.1,
+	# 2026-12-02). The postrm of gsmgw removes it in the background once runtime.tar.gz is gone.
+	chroot $R /bin/opkg -f /tmp/opkg-t.conf remove gsmgw-runtime > /res/14b.out 2>&1; r=$?
+	i=0; while [ $i -lt 10 ] && inr "test -d /usr/share/gsmgw"; do sleep 1; i=$((i + 1)); done
+	res=ok; [ "$r" = 0 ] || res="opkg rc=$r"; [ -z "$(st)" ] || res="$res, runtime state $(st)"
+	inr "test -e /usr/share/gsmgw" && res="$res, /usr/share/gsmgw left ($(inr 'ls -A /usr/share/gsmgw' | tr '\n' ' '))"
+	inr "test -s /etc/gsmgw/mirrors" || res="$res, user file removed"
+	ck "gsmgw then gsmgw-runtime uninstalled: no directory left in /usr/share, user file kept" "$res"
 	# ---- first install under /usr/local (like the firmware's opkg.conf) and web page. The page uses /ubus
 	# where the router serves it (RutOS 7.14.5: rpcd permission file, taken into account without restarting
 	# anything) and the REST API /api otherwise (RutOS 7.24). The 7.14.5 REST API is not used: it reads its
@@ -148,6 +156,8 @@ if [ -n "$GW" ]; then
 	# whole API (hence the WebUI): after install and removal, the API must still load.
 	root 4000; printf 'dest l /usr/local\n' >> $R/tmp/opkg-t.conf; cp "$GW" $R/tmp/gw.ipk
 	chroot $R /bin/opkg -f /tmp/opkg-t.conf -d l install /tmp/rt2.ipk > /res/15.out 2>&1
+	# marker written by gsmgw 0.3.x (taking over its former name), removed since 0.4.0
+	inr "mkdir -p /etc/gsmgw && echo 'new 2026-12-01T00:00:00Z' > /etc/gsmgw/origin"
 	L=/usr/share/vuci/path.d/gsmgw.json; LM=/usr/lib/lua/api/services/gsmgw.lua
 	APIOK='local ok, r = pcall(require, "api.paths_register") if not ok then print("API does not load: " .. tostring(r)) os.exit() end
 		for _, u in ipairs({ "/gsmgw/actions/call", "/login" }) do print(u .. "=" .. (r.parse_url(u) and "yes" or "no")) end'
@@ -155,7 +165,7 @@ if [ -n "$GW" ]; then
 	res=ok; [ "$r" = 0 ] || res="opkg rc=$r"; inr "test -s /usr/local/usr/sbin/gsmgw-ubusd" || res="$res, not installed under /usr/local"
 	inr "test -e $L || test -e $LM" && res="$res, copy made outside /usr/local"
 	grep -q '"gsmgw": \[ "status"' $R/usr/local/usr/share/rpcd/acl.d/gsmgw.json 2>/dev/null || res="$res, no /ubus permission (rpcd acl.d) for the page under /usr/local"
-	inr "grep -q '^new ' /etc/gsmgw/origin" || res="$res, first install not recorded as new (origin: $(inr 'cat /etc/gsmgw/origin' 2>&1))"
+	inr "test -e /etc/gsmgw/origin" && res="$res, marker origin of gsmgw 0.3.x left"
 	if inr "test -f /usr/lib/lua/api/paths_register.lua"; then
 		chroot $R /usr/bin/lua -e "$APIOK" > /res/route.out 2>&1
 		grep -q '^/login=yes' /res/route.out || res="$res, API after install: $(tr '\n' ' ' < /res/route.out)"
@@ -172,13 +182,11 @@ if [ -n "$GW" ]; then
 	fi
 	ck "uninstall under /usr/local: WebUI API still loads, nothing left" "$res"
 
-	# ---- MIGRATION from rut360gw (former name), with the packages of the versions deployed on the routers
-	# rebuilt from the git history (tests/legacy-ipk.sh, LEGACY of target.conf). Plan § 5.4, two steps
-	# through the WebUI: install gsmgw (gsmgw-runtime replaces rut360gw-runtime; gsmgw takes over the
-	# configuration and the state, stops and disables rut360gw), then uninstall rut360gw, whose postrm must
-	# then restore NOTHING (RutOS stays aligned) nor touch gsmgw. Finally the removal of gsmgw restores the
-	# original RutOS values.
-	CU=call_utils.call.action
+	# ---- rut360gw (former name) still installed: since 0.4.0 gsmgw no longer takes it over (gsmgw 0.3.x
+	# does). Packages of the versions deployed on the routers, rebuilt from the git history
+	# (tests/legacy-ipk.sh, LEGACY of target.conf). Same order as the WebUI archive: runtime first (it
+	# replaces rut360gw-runtime), then gsmgw, whose preinst must refuse with a message and write nothing;
+	# the settings and the state of rut360gw stay, for gsmgw 0.3.x to take them over.
 	pk() { inr "opkg -f /tmp/opkg-t.conf status $1" 2>/dev/null | awk '/^Status:.* installed/ && !/not-installed/ {print "yes"}'; }
 	for old in /ipk/legacy/rut360gw_*_${PKG_ARCH}.ipk; do
 		[ -f "$old" ] || continue
@@ -186,73 +194,17 @@ if [ -n "$GW" ]; then
 		root 8000; printf 'dest l /usr/local\n' >> $R/tmp/opkg-t.conf
 		cp "$old" /ipk/legacy/rut360gw-runtime_*_${PKG_ARCH}.ipk $R/tmp/; cp "$GW" $R/tmp/gw.ipk
 		chroot $R /usr/bin/env RUT360GW_NO_RESTART=1 /bin/opkg -f /tmp/opkg-t.conf -d l install /tmp/rut360gw-runtime_18.15.1-4_${PKG_ARCH}.ipk "/tmp/${old##*/}" > /res/m1.out 2>&1
-		# state of a working rut360gw: enabled, settings, RutOS aligned (call_utils action removed, its
-		# original value saved), relayed SMS, firewall rules, files of the user and of an old version
-		cat > $R/tmp/state.sh <<EOS
-touch /etc/config/call_utils
-uci -q get call_utils.call >/dev/null || { uci set call_utils.call=call; uci commit call_utils; }
-uci -q delete $CU; uci commit call_utils
-uci set rut360gw.main.enabled=1; uci set rut360gw.server.host=sip.example.test; uci set rut360gw.local.password=lp-secret-1; uci commit rut360gw
-mkdir -p /etc/rut360gw/wg; echo $CU=reject > /etc/rut360gw/rutos.orig; echo 1234 > /etc/rut360gw/sms.seen
-echo k > /etc/rut360gw/wg/privatekey; echo https://m.example.test > /etc/rut360gw/mirrors
-for r in rut360gw_antispoof rut360gw_sip_lan rut360gw_sip_lan_drop; do uci set firewall.\$r=rule; uci set firewall.\$r.name=\$r; done
-uci commit firewall
-EOS
-		inr "sh /tmp/state.sh"
-		# step 1: install gsmgw (runtime first, then the gateway, like the WebUI archive)
-		chroot $R /usr/bin/env GSMGW_NO_RESTART=1 /bin/opkg -f /tmp/opkg-t.conf -d l install /tmp/rt2.ipk > /res/m2.out 2>&1; r1=$?
-		chroot $R /usr/bin/env GSMGW_NO_RESTART=1 /bin/opkg -f /tmp/opkg-t.conf -d l install /tmp/gw.ipk > /res/m3.out 2>&1; r2=$?
-		res=ok; [ "$r1$r2" = 00 ] || res="opkg rc=$r1/$r2"
-		[ "$(pk rut360gw-runtime)" = yes ] && res="$res, rut360gw-runtime still installed"
-		[ "$(pk gsmgw-runtime)$(pk gsmgw)$(pk rut360gw)" = yesyesyes ] || res="$res, packages: gsmgw-runtime=$(pk gsmgw-runtime) gsmgw=$(pk gsmgw) rut360gw=$(pk rut360gw)"
-		[ "$(inr 'uci -q get gsmgw.server.host')" = sip.example.test ] && [ "$(inr 'uci -q get gsmgw.local.password')" = lp-secret-1 ] && [ "$(inr 'uci -q get gsmgw.main.enabled')" = 1 ] || res="$res, configuration not taken over"
-		inr "grep -q '^config gsmgw .main.' /etc/config/gsmgw" || res="$res, type of the main section"
-		[ "$(inr 'ls -l /etc/config/gsmgw' | cut -c1-10)" = "-rw-------" ] || res="$res, mode of /etc/config/gsmgw"
-		inr "grep -q -x '$CU=reject' /etc/gsmgw/rutos.orig && ! test -e /etc/rut360gw/rutos.orig" || res="$res, rutos.orig not moved"
-		inr "grep -q 1234 /etc/gsmgw/sms.seen && test -s /etc/gsmgw/mirrors && test -s /etc/rut360gw/wg/privatekey" || res="$res, state files"
-		[ "$(inr 'uci -q get rut360gw.main.enabled')" = 0 ] || res="$res, rut360gw still enabled"
-		inr "ls /etc/rc.d/ | grep -q -E '^S[0-9]+rut360gw$'" && res="$res, rut360gw service still enabled at boot"
-		inr "uci show firewall | grep -q rut360gw_" && res="$res, rut360gw firewall rules left"
-		inr "uci -q get $CU" >/dev/null && res="$res, RutOS setting restored ($CU=$(inr "uci -q get $CU"))"
-		inr "grep -q '^rut360gw $ov ' /etc/gsmgw/origin" || res="$res, origin: $(inr 'cat /etc/gsmgw/origin' 2>&1)"
-		ck "migration from rut360gw $ov, step 1 (install gsmgw): runtime replaced, configuration and state taken over, rut360gw stopped, RutOS untouched" "$res"
-		# step 2: uninstall rut360gw
-		chroot $R /bin/opkg -f /tmp/opkg-t.conf remove rut360gw > /res/m4.out 2>&1; r=$?
-		res=ok; [ "$r" = 0 ] || res="opkg rc=$r"; [ -z "$(pk rut360gw)" ] || res="$res, rut360gw still installed"
-		inr "uci -q get $CU" >/dev/null && res="$res, RutOS setting restored by the old postrm"
-		[ "$(pk gsmgw)$(pk gsmgw-runtime)" = yesyes ] || res="$res, gsmgw removed"
-		inr "test -s /etc/gsmgw/rutos.orig && test -s /etc/config/gsmgw && test -s /usr/local/usr/share/gsmgw/runtime.tar.gz" || res="$res, gsmgw state or runtime damaged"
-		inr "test -s /etc/rut360gw/wg/privatekey" || res="$res, user files of /etc/rut360gw removed"
-		ck "migration from rut360gw $ov, step 2 (uninstall rut360gw): nothing restored, gsmgw intact, user files kept" "$res"
-		# end: uninstalling gsmgw restores the original RutOS values
-		chroot $R /usr/bin/env GSMGW_NO_RESTART=1 /bin/opkg -f /tmp/opkg-t.conf remove gsmgw > /res/m5.out 2>&1; r=$?
-		res=ok; [ "$r" = 0 ] || res="opkg rc=$r"
-		[ "$(inr "uci -q get $CU")" = reject ] || res="$res, $CU not restored"
-		inr "test -e /etc/gsmgw/rutos.orig || test -e /etc/gsmgw/origin" && res="$res, state left"
-		ck "after migration from rut360gw $ov: uninstall gsmgw restores the original RutOS values" "$res"
+		inr "uci set rut360gw.server.host=sip.example.test; uci commit rut360gw; mkdir -p /etc/rut360gw; echo call_utils.call.action=reject > /etc/rut360gw/rutos.orig"
+		chroot $R /usr/bin/env GSMGW_NO_RESTART=1 /bin/opkg -f /tmp/opkg-t.conf -d l install /tmp/rt2.ipk > /res/m2.out 2>&1
+		chroot $R /usr/bin/env GSMGW_NO_RESTART=1 /bin/opkg -f /tmp/opkg-t.conf -d l install /tmp/gw.ipk > /res/m3.out 2>&1; r=$?
+		res=ok; [ "$r" != 0 ] || res="opkg rc=0"
+		grep -q 'rut360gw (former name of gsmgw) is installed' /res/m3.out || res="$res, no message ($(grep -m1 -i gsmgw /res/m3.out))"
+		[ -z "$(pk gsmgw)" ] || res="$res, gsmgw installed"
+		inr "test -e /usr/local/usr/sbin/gsmgw-config || test -e /etc/init.d/gsmgw" && res="$res, files of gsmgw written"
+		[ "$(pk rut360gw)" = yes ] || res="$res, rut360gw removed"
+		[ "$(inr 'uci -q get rut360gw.server.host')" = sip.example.test ] && inr "test -s /etc/rut360gw/rutos.orig" || res="$res, settings or state of rut360gw changed"
+		ck "install over rut360gw $ov: refused with a message, nothing of gsmgw written, rut360gw settings kept for gsmgw 0.3.x" "$res"
 	done
-	# ---- MIGRATION with the flash space of a RUT951 (2026-12-01: about 380 KB free with rut360gw r162
-	# and its runtime, while gsmgw needs ~260 KB + 128 KB of margin). gsmgw-runtime replaces the old runtime
-	# (same size: nothing gained), then gsmgw must still fit: during the takeover its margin is 64 KB,
-	# the space of rut360gw coming back at step 2. The preinst of gsmgw is run alone with GNEW+100 KB free:
-	# tmpfs does not compress (jffs2 does), so a real install would need the raw size of the files.
-	old=$(ls /ipk/legacy/rut360gw_*_${PKG_ARCH}.ipk 2>/dev/null | tail -1)
-	if [ -n "$old" ]; then
-		root 8000; printf 'dest l /usr/local\n' >> $R/tmp/opkg-t.conf
-		cp "$old" /ipk/legacy/rut360gw-runtime_*_${PKG_ARCH}.ipk $R/tmp/
-		chroot $R /usr/bin/env RUT360GW_NO_RESTART=1 /bin/opkg -f /tmp/opkg-t.conf -d l install /tmp/rut360gw-runtime_18.15.1-4_${PKG_ARCH}.ipk "/tmp/${old##*/}" > /res/t1.out 2>&1
-		chroot $R /usr/bin/env GSMGW_NO_RESTART=1 /bin/opkg -f /tmp/opkg-t.conf -d l install /tmp/rt2.ipk > /res/t2.out 2>&1; r1=$?
-		tar -xzOf "$GW" ./control.tar.gz | tar -xzO ./preinst > $R/tmp/gw-preinst
-		leave $(( GNEW + 100 )); l=$(libre)
-		chroot $R /usr/bin/env PKG_ROOT=/usr/local /bin/sh /tmp/gw-preinst > /res/t3.out 2>&1; r2=$?
-		# counter-test: same free space, without rut360gw (first install): the normal 128 KB margin refuses
-		inr "mv /usr/local/usr/share/rut360gw/templates /usr/local/usr/share/rut360gw/t.away"
-		chroot $R /usr/bin/env PKG_ROOT=/usr/local /bin/sh /tmp/gw-preinst > /res/t4.out 2>&1; r3=$?
-		res=ok; [ "$r1" = 0 ] || res="runtime replacement rc=$r1"
-		[ "$r2" = 0 ] || res="$res, refused during the takeover ($(head -1 /res/t3.out))"
-		[ "$r3" != 0 ] && grep -q 'reserve 128 KB' /res/t4.out || res="$res, counter-test: accepted without rut360gw"
-		ck "migration with the flash space of a RUT951 ($l KB free for gsmgw ~$GNEW KB): accepted during the takeover (64 KB margin), refused otherwise (128 KB)" "$res"
-	fi
 fi
 echo "Result: $P PASS / $F FAIL"
 umount $R/proc; umount $R

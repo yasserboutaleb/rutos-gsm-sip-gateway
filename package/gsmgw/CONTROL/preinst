@@ -14,18 +14,23 @@ NEW_KB=@NEW_KB@
 RESERVE_KB=128
 old_kb=$(cat "${ROOT%/}/usr/share/gsmgw/flash.kb" 2>/dev/null)
 case "$old_kb" in ''|*[!0-9]*) old_kb=0 ;; esac
-# Taking over from rut360gw (former name, still installed: step 1 of the migration, docs/MIGRATION.md):
-# its space comes back at step 2, when it is removed. A smaller margin then, otherwise the takeover
-# would not fit on a RUT951 (about 380 KB free with rut360gw and its runtime, 2026-12-01): gsmgw-runtime
-# has just replaced rut360gw-runtime, so gsmgw would be refused while rut360gw has no runtime any more.
-[ "$old_kb" = 0 ] && [ -d "${ROOT%/}/usr/share/rut360gw/templates" ] && RESERVE_KB=64
+refuse() {
+	echo "gsmgw: $1" >&2
+	logger -t gsmgw "gsmgw: $1" 2>/dev/null
+	exit 1
+}
+# The migration from rut360gw (former name of this package) is done by gsmgw 0.3.x only: it takes over
+# the settings and the state of rut360gw. This version does not: installed over rut360gw, it would leave
+# an unconfigured gateway next to an old one without its runtime (gsmgw-runtime replaces it). Refused,
+# nothing of gsmgw is written; the settings of rut360gw stay, so that 0.3.x can still take them over.
+for st in "${ROOT%/}/usr/lib/opkg/status" /usr/local/usr/lib/opkg/status /usr/lib/opkg/status; do
+	[ -f "$st" ] || continue
+	awk '/^Package: / {p = ($2 == "rut360gw")} p && /^Status: / && / installed/ && !/not-installed/ {f = 1} END {exit !f}' "$st" &&
+		refuse "rut360gw (former name of gsmgw) is installed. Migrate with gsmgw 0.3.1 first (install it over rut360gw, then remove rut360gw), then install this version. gsmgw was not installed."
+done
 avail_kb=$(df -k "$ROOT" 2>/dev/null | tail -1 | awk '{print $(NF-2)}')
 need_kb=$(( NEW_KB + RESERVE_KB - old_kb * 85 / 100 ))
 case "$avail_kb" in ''|*[!0-9]*) echo "gsmgw: unreadable free space on $ROOT, installation refused" >&2; exit 1 ;; esac
-if [ "$avail_kb" -lt "$need_kb" ]; then
-	msg="not enough flash space: $avail_kb KB free, $need_kb KB needed (package ~$NEW_KB KB, installed ~$old_kb KB, reserve $RESERVE_KB KB). Nothing was modified."
-	echo "gsmgw: $msg" >&2
-	logger -t gsmgw "gsmgw: $msg" 2>/dev/null
-	exit 1
-fi
+[ "$avail_kb" -lt "$need_kb" ] &&
+	refuse "not enough flash space: $avail_kb KB free, $need_kb KB needed (package ~$NEW_KB KB, installed ~$old_kb KB, reserve $RESERVE_KB KB). Nothing was modified."
 exit 0

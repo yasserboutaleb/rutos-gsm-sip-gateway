@@ -3,43 +3,9 @@
 chmod 600 /etc/config/gsmgw
 mkdir -p /etc/gsmgw && chmod 700 /etc/gsmgw
 
-# ---- Taking over from rut360gw (the former name of this package), on the first install of gsmgw only.
-# Migration in two steps through the WebUI: install gsmgw (this script), then uninstall rut360gw.
-# gsmgw-runtime replaces rut360gw-runtime (Replaces/Conflicts: opkg removes it before installing the new
-# one, which also frees its flash space). Here, rut360gw is still installed: its configuration and its
-# state are taken over, its services stopped and disabled. RutOS stays aligned (no mobifd reload, mobile
-# data not cut): the original RutOS values (rutos.orig) are MOVED to /etc/gsmgw, so that the later removal
-# of rut360gw restores nothing (its postrm only restores when /etc/rut360gw/rutos.orig exists: v0.2.1 to
-# 0.2.3), and the removal of gsmgw restores them. Its firewall rules (rut360gw_*) are removed here, gsmgw-fw
-# adds gsmgw_* when the gateway starts. Other files in /etc/rut360gw (WireGuard keys of an old version,
-# user files) stay where they are. /etc/gsmgw/origin marks the first install (nothing taken over twice).
-O=/etc/rut360gw
-if [ ! -e /etc/gsmgw/origin ]; then
-	if [ -s /etc/config/rut360gw ]; then
-		old=$(awk '/^Package: rut360gw$/ {p=1} p && /^Version:/ {print $2; exit}' /usr/local/usr/lib/opkg/status /usr/lib/opkg/status 2>/dev/null)
-		for s in rut360gw rut360gw-api; do
-			[ -x "/etc/init.d/$s" ] && { "/etc/init.d/$s" stop; "/etc/init.d/$s" disable; } >/dev/null 2>&1
-		done
-		# same options, only the type of the main section carries the name
-		sed 's/^config rut360gw /config gsmgw /' /etc/config/rut360gw > /etc/config/gsmgw.tmp &&
-			chmod 600 /etc/config/gsmgw.tmp && mv -f /etc/config/gsmgw.tmp /etc/config/gsmgw
-		# the former service never starts again (even if its init script is enabled again)
-		uci -q set rut360gw.main.enabled=0 && uci -q commit rut360gw
-		for f in rutos.orig sms.seen mirrors ussd.dryrun; do
-			[ -e "$O/$f" ] && [ ! -e "/etc/gsmgw/$f" ] && mv "$O/$f" "/etc/gsmgw/$f"
-		done
-		fw=0
-		for r in rut360gw_antispoof rut360gw_sip_lan rut360gw_sip_lan_drop; do
-			uci -q get "firewall.$r" >/dev/null && { uci -q delete "firewall.$r"; fw=1; }
-		done
-		# reloaded by gsmgw-fw when the gateway starts (just below), otherwise now
-		[ "$fw" = 1 ] && { uci commit firewall; [ "$(uci -q get gsmgw.main.enabled)" = 1 ] || /etc/init.d/firewall reload >/dev/null 2>&1; }
-		echo "rut360gw ${old:-?} $(date -u +%Y-%m-%dT%H:%M:%SZ)" > /etc/gsmgw/origin
-		logger -t gsmgw "taken over from rut360gw ${old:-?}: configuration, original RutOS values, relayed SMS; rut360gw services stopped and disabled. Uninstall rut360gw now; page: http://<router>/gsmgw/"
-	else
-		echo "new $(date -u +%Y-%m-%dT%H:%M:%SZ)" > /etc/gsmgw/origin
-	fi
-fi
+# Marker of the first install, used by gsmgw 0.3.x to take over the settings of its former name
+# (removed in 0.4.0, see preinst): no longer read, removed on upgrade.
+rm -f /etc/gsmgw/origin
 
 # start at boot: the service does nothing while gsmgw.main.enabled=0
 /etc/init.d/gsmgw enable
@@ -47,7 +13,13 @@ fi
 # gsmgw), the root daemon gsmgw-api serves that object.
 killall -HUP ubusd 2>/dev/null
 /etc/init.d/gsmgw-api enable
-/etc/init.d/gsmgw-api restart
+# restart on an upgrade; start on a first install: a restart first asks procd to delete a service it
+# does not know yet, which printed "Command failed: Not found" in the install log (B5)
+if ubus call service list '{"name":"gsmgw-api"}' 2>/dev/null | grep -q '"gsmgw-api"'; then
+	/etc/init.d/gsmgw-api restart
+else
+	/etc/init.d/gsmgw-api start
+fi
 # Permission of the page (usr/share/rpcd/acl.d/gsmgw.json): the session daemon reads /usr/share/rpcd/acl.d
 # AND /usr/local/usr/share/rpcd/acl.d, but only when it starts or reloads; the reload keeps the open
 # sessions and updates their permissions. Without it, every call of the page was refused (RUT951, r147).
@@ -64,13 +36,12 @@ ubus call session reload_acls >/dev/null 2>&1 || /etc/init.d/session reload 2>/d
 # although it had succeeded.
 grep -q 'Plugin reloaded' /usr/sbin/uhttpd 2>/dev/null && killall -q -1 uhttpd 2>/dev/null
 rm -f /etc/config/gsmgw-opkg   # new default config dropped by opkg on an upgrade: the current settings are kept
-# configuration of rut360gw v0.1.1 or earlier (taken over above): the vps section becomes the server
-# section (ip mode). No network change: a WireGuard tunnel created by an older version stays as is.
+# configuration of v0.1.1 or earlier (legacy vps section): it becomes the server section (ip mode). No network change: a WireGuard tunnel created by an older version stays as is.
 for d in /usr/local/usr/sbin /usr/sbin; do
 	[ -x "$d/gsmgw-config" ] && { "$d/gsmgw-config" migrate || true; break; }
 done
 # Upgrade: opkg ran the prerm of the old version, which stops the service. Restart it if the gateway is
-# enabled (after a takeover from rut360gw too). In the background: the WebUI Package Manager waits for
+# enabled. In the background: the WebUI Package Manager waits for
 # opkg to finish before answering.
 if [ -z "${GSMGW_NO_RESTART:-}" ] && [ "$(uci -q get gsmgw.main.enabled)" = 1 ]; then   # deploy-ipk.sh restarts it itself
 	( sleep 3; /etc/init.d/gsmgw restart ) </dev/null >/dev/null 2>&1 &

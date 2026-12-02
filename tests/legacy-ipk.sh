@@ -1,10 +1,10 @@
 #!/bin/sh
 # legacy-ipk.sh — rebuilds from the git history the package rut360gw (former name of gsmgw) of a version
 # deployed on the routers: its control scripts, its configuration file, its scripts and web page, without
-# driver nor runtime. Used to check the migration rut360gw -> gsmgw with the opkg of each firmware
-# (tests/opkg-runtime-test.sh): what matters there is what the old package installs and what its scripts
-# (prerm, postrm) do. Also writes a stand-in for the former runtime package rut360gw-runtime (no control
-# script in any version, one archive file), once per output directory.
+# driver nor runtime. Used to check that gsmgw (0.4.0 and later) refuses to install over it, with the opkg
+# of each firmware (tests/opkg-runtime-test.sh); the migration itself is done by gsmgw 0.3.x. What matters
+# there is what the old package installs. Also writes a stand-in for the former runtime package
+# rut360gw-runtime (no control script in any version, one archive file), once per output directory.
 #   sh tests/legacy-ipk.sh <commit> <version> <arch> <output dir>       (on the host: needs git)
 set -eu
 REV=$1 VER=$2 ARCH=$3 OUT=$4

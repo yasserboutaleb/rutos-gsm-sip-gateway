@@ -18,7 +18,8 @@
 > [RutOS settings](#rutos-settings-changed-by-the-gateway)). If you update the firmware anyway,
 > reinstall the package afterwards, once a version that supports the new firmware is released.
 
-Upgrading from `rut360gw` 0.2.x, the former name of the project: see [MIGRATION.md](MIGRATION.md).
+Upgrading from `rut360gw` 0.2.x, the former name of the project: see [MIGRATION.md](MIGRATION.md)
+(through `gsmgw` 0.3.1; later versions refuse to install over `rut360gw`).
 
 ## Install
 
@@ -153,7 +154,7 @@ opkg remove gsmgw-runtime
 | Service | Stopped and disabled. The modem's serial voice is switched off (`AT+QPCMV=0,0`). |
 | RutOS settings | Original values restored from `/etc/gsmgw/rutos.orig`: Call Utilities, `delete_sms`, FOTA check, modem notification. If Call Utilities are restored on RutOS 7.14, `mobifd` is reloaded (data and VoLTE reconnect in about 1 to 2 minutes); on RutOS 7.24, `urcd` restarts. Incoming calls are then handled by RutOS again, as before the installation. |
 | Firewall | The rules added by the gateway (`gsmgw_*`) are removed and the firewall reloaded. |
-| Files | Package files removed, the web page included. |
+| Files | Package files removed, the web page included, and the directories left empty (`/usr/share/gsmgw` goes within 2 minutes, once `gsmgw-runtime` is removed too). |
 | RAM | The runtime extracted to RAM and the generated configuration (it holds the SIP passwords) are removed at once. |
 | **Kept** | Files you added to `/etc/gsmgw/` (for example `mirrors`). The WebUI removes `/etc/config/gsmgw`; `opkg remove` on the command line keeps it if you changed it (it holds your passwords). |
 

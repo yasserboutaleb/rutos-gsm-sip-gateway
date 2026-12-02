@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0: migration from rut360gw removed, cleaner removal
+
+The runtime is unchanged (18.15.1-4): the WebUI upgrade reinstalls only `gsmgw`, and the settings
+are kept.
+
+- **Migration from `rut360gw` removed.** Only `gsmgw` 0.3.x takes over a router still on
+  `rut360gw` 0.2.x: install `gsmgw` 0.3.1 first, as described in
+  [docs/MIGRATION.md](docs/MIGRATION.md), then this version. Installed over `rut360gw`, this
+  version is refused with a message (`rut360gw (former name of gsmgw) is installed`) and writes
+  nothing; the `rut360gw` settings stay for 0.3.1 to take over.
+- **Removal.** Removing `gsmgw`, then `gsmgw-runtime`, no longer leaves an empty
+  `/usr/share/gsmgw` directory.
+- **Installation log.** A first installation no longer logs `Command failed: Not found`.
+- The file `/etc/gsmgw/origin`, written by 0.3.x, is removed on upgrade.
+
 ## 0.3.1: old names removed
 
 The runtime is unchanged (18.15.1-4): the WebUI upgrade reinstalls only `gsmgw`, and the settings

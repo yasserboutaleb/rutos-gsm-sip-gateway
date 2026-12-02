@@ -52,7 +52,7 @@ which the test bench uses.
 |---|---|
 | `/etc/config/gsmgw` | The only configuration file (UCI, mode 600, contains the passwords). |
 | `/etc/init.d/gsmgw` | procd service (START=99). |
-| `/etc/gsmgw/` | Local state, mode 700, kept across firmware upgrades: `rutos.orig` (original RutOS values), `sms.seen` (SMS already relayed, 500 entries maximum), `origin` (first installation: new, or taken over from `rut360gw`), optional `mirrors` (fallback download mirrors). |
+| `/etc/gsmgw/` | Local state, mode 700, kept across firmware upgrades: `rutos.orig` (original RutOS values), `sms.seen` (SMS already relayed, 500 entries maximum), optional `mirrors` (fallback download mirrors). |
 | `/usr/local/usr/sbin/gsmgw-*` | The scripts above. |
 | `/usr/local/usr/share/gsmgw/templates/` | Asterisk configuration templates (`pjsip.conf`, `extensions.conf`, `quectel.conf`...). |
 | `/usr/local/usr/share/gsmgw/modules/chan_quectel.so` | The driver, copied into the runtime at start. |

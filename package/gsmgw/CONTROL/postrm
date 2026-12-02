@@ -46,7 +46,7 @@ if [ ! -x /usr/local/usr/sbin/gsmgw-config ] && [ ! -x /usr/sbin/gsmgw-config ];
 	rm -rf /tmp/gsmgw /var/run/gsmgw
 	# files the gateway writes in flash (record of relayed SMS); /etc/gsmgw itself goes only if
 	# nothing else is left in it (a file the user added, e.g. "mirrors", is kept)
-	rm -f /etc/gsmgw/sms.seen /etc/gsmgw/sms.seen.tmp /etc/gsmgw/origin   # origin: see postinst (taking over from rut360gw)
+	rm -f /etc/gsmgw/sms.seen /etc/gsmgw/sms.seen.tmp /etc/gsmgw/origin   # origin: marker of gsmgw 0.3.x
 	# empty directories opkg leaves behind, deepest first. rmdir removes empty ones only; the RutOS
 	# busybox find has no -exec, so the "find ... -exec rmdir" used up to r157 removed nothing.
 	for p in /usr/local ""; do
@@ -56,6 +56,16 @@ if [ ! -x /usr/local/usr/sbin/gsmgw-config ] && [ ! -x /usr/sbin/gsmgw-config ];
 			[ -d "$p/$d" ] && rmdir "$p/$d" 2>/dev/null
 		done
 	done
+	# usr/share/gsmgw also holds runtime.tar.gz of gsmgw-runtime, which the WebUI removes right after
+	# gsmgw: the directory stayed, empty (lab RUT360, 0.3.1, 2026-12-02). Removed once the archive is
+	# gone, within 2 min, in the background (opkg is still running). If gsmgw-runtime is kept, it stays.
+	(
+		i=0
+		while [ $i -lt 60 ] && { [ -e /usr/local/usr/share/gsmgw/runtime.tar.gz ] || [ -e /usr/share/gsmgw/runtime.tar.gz ]; }; do
+			sleep 2; i=$((i + 1))
+		done
+		rmdir /usr/local/usr/share/gsmgw /usr/share/gsmgw 2>/dev/null
+	) </dev/null >/dev/null 2>&1 &
 	logger -t gsmgw "uninstall: runtime and generated files removed from RAM"
 	# opkg removes /etc/config/gsmgw itself (conffile). Not touched: the network.wg_vps tunnel
 	# of the private VPS setup, if any (docs/INSTALL.md).
