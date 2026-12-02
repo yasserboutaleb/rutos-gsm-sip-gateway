@@ -1,8 +1,9 @@
 # RUT360 (platform RUT36X): RutOS firmwares for which a WebUI (Package Manager) archive is produced.
 # The Package Manager requires "Firmware:" to be IDENTICAL to the router's /etc/version: one archive
-# per version. Only 7.14.5 is supported (7.04.5 is no longer). Automatic updates are frozen by
+# per version. 7.14.5 and 7.14.6 are supported (7.04.5 is no longer). Automatic updates are frozen by
 # gsmgw-rutos (RutOS FOTA and modem notification).
 # MD5 of the official image as published by Teltonika (wiki "RUT36X Firmware checksum list"), checked
 # by build/extract-rutos-rootfs.sh before the rootfs is extracted for the QEMU bench.
 # <RutOS version>            <MD5 of <version>_WEBUI.bin>       <status>
 RUT36X_R_00.07.14.5          25b55947f35174fb67888ff7f3ed4f02   validated (QEMU bench and real router)
+RUT36X_R_00.07.14.6          3b517ec83a5c87e079d7fa9424e418e2   validated (QEMU bench and real router; CVE-2026-98432 fixed: Linux kernel, IPv4 TCP)

@@ -57,7 +57,7 @@ time. The fork carries the same code as separate commits; it is updated with eac
 
 | Router | RutOS firmware | Architecture | Modem | WebUI archive |
 |---|---|---|---|---|
-| Teltonika **RUT360** | **7.14.5** (`RUT36X_R_00.07.14.5`) | `mips_24kc` | Quectel **EG06-E** (USB `2c7c:0306`) | `gsmgw_<version>_rut360_RUT36X_R_00.07.14.5.tar.gz` |
+| Teltonika **RUT360** | **7.14.6** (`RUT36X_R_00.07.14.6`, recommended: kernel security fix) or **7.14.5** (`RUT36X_R_00.07.14.5`) | `mips_24kc` | Quectel **EG06-E** (USB `2c7c:0306`) | one per firmware: `gsmgw_<version>_rut360_RUT36X_R_00.07.14.6.tar.gz`, `..._RUT36X_R_00.07.14.5.tar.gz` |
 | Teltonika **RUT951** | **7.24.8** (`RUT9M_R_00.07.24.8`) | `mipsel_24kc` | Quectel **EC25** (USB `2c7c:0125`) | `gsmgw_<version>_rut951_RUT9M_R_00.07.24.8.tar.gz` |
 
 Both routers run the same code: what differs between them (RutOS version, modem, web server) is
@@ -107,7 +107,7 @@ Then configure your SIP server as described in [docs/SIP-SERVER.md](docs/SIP-SER
 
 ## Status
 
-Version **0.4.0**. The project was called `rut360gw` up to 0.2.3. The gateway handles **one GSM
+Version **0.4.1**. The project was called `rut360gw` up to 0.2.3. The gateway handles **one GSM
 call at a time**. It has run in production on RUT360 routers since version 0.1.0, and was
 validated on a RUT951 in the lab. Every build is tested for each router on an emulated bench
 (QEMU, simulated modem and SIP server), on the real RutOS root filesystem of each supported

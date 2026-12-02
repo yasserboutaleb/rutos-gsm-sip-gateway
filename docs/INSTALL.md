@@ -4,7 +4,7 @@
 
 | Item | Value |
 |---|---|
-| Router and firmware | Teltonika **RUT360** with RutOS **7.14.5** (`RUT36X_R_00.07.14.5`), or Teltonika **RUT951** with RutOS **7.24.8** (`RUT9M_R_00.07.24.8`) |
+| Router and firmware | Teltonika **RUT360** with RutOS **7.14.6** (`RUT36X_R_00.07.14.6`) or **7.14.5** (`RUT36X_R_00.07.14.5`), or Teltonika **RUT951** with RutOS **7.24.8** (`RUT9M_R_00.07.24.8`) |
 | Modem | RUT360: Quectel EG06-E (`2c7c:0306`); RUT951: Quectel EC25 (`2c7c:0125`); factory USB composition |
 | Flash | about 2 MB free: `gsmgw` about 0.2 MB, `gsmgw-runtime` about 1.8 MB |
 | RAM | 15 MB available when the gateway starts, about 4.4 MB used afterwards |
@@ -27,7 +27,7 @@ The RutOS Package Manager expects a Teltonika archive, not a bare `.ipk`.
 
 1. Download the archive for your router and firmware from the release page, and check it against
    the published SHA-256 sums:
-   - RUT360: `gsmgw_<version>_rut360_RUT36X_R_00.07.14.5.tar.gz`;
+   - RUT360: `gsmgw_<version>_rut360_RUT36X_R_00.07.14.6.tar.gz` (RutOS 7.14.6) or `..._RUT36X_R_00.07.14.5.tar.gz` (RutOS 7.14.5): the one matching `/etc/version`;
    - RUT951: `gsmgw_<version>_rut951_RUT9M_R_00.07.24.8.tar.gz`.
 2. RutOS WebUI: **System > Package Manager > Upload package**, then select the archive.
 3. RutOS warns *"Unauthorized package: NOT digitally signed and authorized by Teltonika"*.
@@ -138,6 +138,22 @@ Upload the newer WebUI archive in the same way (**System > Package Manager**).
   replaces. If there is not enough space, nothing is modified and the old version stays.
 - If the gateway is enabled, it restarts a few seconds after the installation.
 - A version is accepted only if it is strictly newer than the installed one.
+
+### Upgrading RutOS (for example RUT360 7.14.5 to 7.14.6)
+
+The gateway's automatic update check is off while it runs (FOTA frozen): firmware upgrades are
+done by hand, in **System > Firmware**.
+
+1. Keep **"Keep settings"** checked. Without it the router goes back to factory settings.
+2. After the reboot, the gateway's settings (`/etc/config/gsmgw`), its saved original RutOS
+   values (`/etc/gsmgw/`) and the RutOS settings it changed are still there, but the packages
+   are not: RutOS reinstalls only packages from Teltonika's repository. It may report that
+   `gsmgw` could not be restored. Until the next step, the gateway does not run.
+3. Install the `gsmgw` archive **of the new firmware** (for example
+   `gsmgw_<version>_rut360_RUT36X_R_00.07.14.6.tar.gz`). It picks up the existing settings and
+   starts the gateway; the RutOS settings are already in place, so mobile data is not cut.
+
+Checked on a RUT360, 7.14.5 to 7.14.6, 2026-12-02.
 
 ## Uninstall
 
