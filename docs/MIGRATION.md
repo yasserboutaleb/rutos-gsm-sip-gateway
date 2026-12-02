@@ -4,6 +4,16 @@ Up to version 0.2.3, the gateway was called `rut360gw`. From 0.3.0 it is called 
 package names, new file names and a new web page address. The upgrade keeps your settings and is
 done in **two steps** in the RutOS WebUI. It does not cut mobile data.
 
+**Only `gsmgw` 0.3.x does this migration.** Use the `gsmgw` **0.3.1** archive of your router and
+firmware ([release v0.3.1](https://github.com/yasserboutaleb/rutos-gsm-sip-gateway/releases/tag/v0.3.1))
+for the two steps below, then upgrade to the latest version as usual.
+
+From 0.4.0, installing `gsmgw` over `rut360gw` is refused: the log shows `rut360gw (former name of
+gsmgw) is installed`, and nothing of `gsmgw` is written. Your `rut360gw` settings stay. The WebUI
+may still have replaced `rut360gw-runtime` by `gsmgw-runtime` before the refusal: `rut360gw`
+then keeps running until the next reboot only. Install the 0.3.1 archive right away; it takes
+over the settings as described below.
+
 ## What changes
 
 | Before (`rut360gw` 0.2.x) | After (`gsmgw` 0.3.0) |
@@ -21,9 +31,9 @@ The configuration options themselves do not change. If your SIP server identifie
 by its `User-Agent`, update that rule; servers that identify it by its address (`ip` mode) or by
 its account (`register` mode) need no change.
 
-## Step 1: install gsmgw
+## Step 1: install gsmgw 0.3.1
 
-Upload the `gsmgw` WebUI archive for your router and firmware (**System > Package Manager >
+Upload the `gsmgw` 0.3.1 WebUI archive for your router and firmware (**System > Package Manager >
 Upload package**), as for a first installation ([INSTALL.md](INSTALL.md)). Leave `rut360gw`
 installed for now.
 
@@ -40,7 +50,7 @@ What happens:
 - The RutOS settings the gateway needs stay as they are: mobile data and VoLTE are not
   interrupted. The gateway does not take calls for about 15 seconds while Asterisk restarts.
 - The system log shows `gsmgw: taken over from rut360gw <version>`. `/etc/gsmgw/origin`
-  records it, so that a later upgrade of `gsmgw` never takes over again.
+  records it, so that a later upgrade of 0.3.x never takes over again (0.4.0 removes this file).
 
 Then open **`http://<router>/gsmgw/`**, sign in with the RutOS admin account and run
 **Dashboard > Self-test**. The old page `/rut360gw/` no longer answers.
@@ -67,5 +77,5 @@ Removed from the command line with `opkg remove`, `rut360gw` may leave its modif
 
 ## Upgrading later
 
-From then on, upgrade `gsmgw` like any package: upload the newer `gsmgw` archive. The settings are
-kept, and nothing is taken over from `rut360gw` again.
+Once `rut360gw` is removed, upgrade `gsmgw` like any package: upload the newer `gsmgw` archive
+(0.4.0 or later). The settings are kept.

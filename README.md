@@ -79,7 +79,7 @@ AT behaviour of the modem firmware, and the runtime on the system libraries of t
 1. Download the WebUI archive for your router and firmware (table above) from the releases page.
    Use the **archive**, not the bare `.ipk`. It contains both packages: `gsmgw-runtime` and
    `gsmgw`. **Upgrading from `rut360gw` 0.2.x?** Follow [docs/MIGRATION.md](docs/MIGRATION.md)
-   instead.
+   instead: the migration goes through `gsmgw` 0.3.1.
 2. In the RutOS WebUI, go to **System > Package Manager > Upload package** and select the
    archive. RutOS warns that the package is not signed by Teltonika: choose **Proceed**. The
    LAN port may drop for about 2 seconds during the installation.
@@ -107,11 +107,11 @@ Then configure your SIP server as described in [docs/SIP-SERVER.md](docs/SIP-SER
 
 ## Status
 
-Version **0.3.1**. The project was called `rut360gw` up to 0.2.3. The gateway handles **one GSM
+Version **0.4.0**. The project was called `rut360gw` up to 0.2.3. The gateway handles **one GSM
 call at a time**. It has run in production on RUT360 routers since version 0.1.0, and was
 validated on a RUT951 in the lab. Every build is tested for each router on an emulated bench
 (QEMU, simulated modem and SIP server), on the real RutOS root filesystem of each supported
-firmware, with that firmware's own `opkg` for installation, upgrade, migration and removal.
+firmware, with that firmware's own `opkg` for installation, upgrade and removal.
 
 Asterisk 18 and OpenWrt 21.02 are end-of-life upstream. See [docs/SECURITY.md](docs/SECURITY.md).
 

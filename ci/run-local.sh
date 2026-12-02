@@ -95,10 +95,11 @@ lint)
 	# lint used to pass without checking anything
 	SH_FILES=$(cd "$REPO" && git ls-files "*.sh" | grep -v "^third_party/" | tr '\n' ' ')
 	if [ -z "$SH_FILES" ]; then echo "no .sh script found (git ls-files)"; ko lint; continue; fi
-	# renaming rut360gw -> gsmgw (P4): the former name only where gsmgw takes over from it. In any form:
+	# renaming rut360gw -> gsmgw (P4): the former name only where gsmgw refuses to install over it (preinst,
+	# since 0.4.0) and in the runtime package, unchanged since 0.3.0 (Provides/Replaces). In any form:
 	# "[r]ut360gw-sms" (escaped for grep) slipped through the renaming, and the page showed the running SMS
 	# bridge as stopped (lab RUT360, 2026-12-01)
-	left=$(cd "$REPO" && git grep -n -i -E "ut360gw|rut360sms|gsm-rut360" -- package/gsmgw scripts | grep -v -E "^package/gsmgw/CONTROL/postinst:|^package/gsmgw/CONTROL/preinst:|^package/gsmgw/CONTROL-runtime/control:|^package/gsmgw/CONTROL/postrm:[0-9]+:.*origin: see postinst|^scripts/releve-rut951.sh:" || true)
+	left=$(cd "$REPO" && git grep -n -i -E "ut360gw|rut360sms|gsm-rut360" -- package/gsmgw scripts | grep -v -E "^package/gsmgw/CONTROL/preinst:|^package/gsmgw/CONTROL-runtime/control:|^scripts/releve-rut951.sh:" || true)
 	if [ -n "$left" ]; then echo "former name rut360gw left in the package or the scripts:"; echo "$left"; ko lint; continue; fi
 	echo "$(echo $SH_FILES | wc -w) .sh scripts"
 	if drun -e SH_FILES="$SH_FILES" $IMG sh -c '
@@ -200,7 +201,7 @@ integration)
 	cp "$(ls -t "$O"/gsmgw_*_${ARCH}.ipk | head -1)" "$(ls -t "$O"/gsmgw-runtime_*_${ARCH}.ipk | head -1)" \
 		"$O/tiocexcl_shim.so" "$O/ifaddrs_shim.so" "$O/ci/ipk/"
 	# rut360gw (former name) at the versions deployed on routers of this model, rebuilt from the git
-	# history: migration scenarios of the opkg bench (integration-rutos stage)
+	# history: the opkg bench checks that gsmgw refuses to install over them (integration-rutos stage)
 	rm -rf "$O/ci/ipk/legacy"
 	for l in ${LEGACY:-}; do
 		sh "$REPO/tests/legacy-ipk.sh" "${l%%=*}" "${l#*=}" "$ARCH" "$O/ci/ipk/legacy" >/dev/null || echo "legacy package ${l} could not be rebuilt"
