@@ -10,7 +10,7 @@ The gateway is built for each router model listed in `targets/`, one directory p
 
 | Target | Router | RutOS platform | opkg architecture | Modem |
 |---|---|---|---|---|
-| `rut360` | Teltonika RUT360 | RUT36X (7.14.5) | `mips_24kc` | Quectel EG06-E |
+| `rut360` | Teltonika RUT360 | RUT36X (7.14.5, 7.14.6) | `mips_24kc` | Quectel EG06-E |
 | `rut951` | Teltonika RUT951 | RUT9M (7.24.8) | `mipsel_24kc` | Quectel EC25 |
 
 Each directory holds:

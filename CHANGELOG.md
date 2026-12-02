@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.1: RutOS 7.14.6 on the RUT360
+
+The packages are the same as in 0.4.0 apart from their version; the runtime is unchanged
+(18.15.1-4).
+
+- **RUT360 on RutOS 7.14.6** (`RUT36X_R_00.07.14.6`, 2026-11-19), recommended: it fixes
+  CVE-2026-98432, a use-after-free in the Linux kernel's IPv4 TCP handling. A WebUI archive is
+  built for it (`gsmgw_0.4.1-0_rut360_RUT36X_R_00.07.14.6.tar.gz`), next to the one for 7.14.5.
+- **Upgrading RutOS** is documented in [docs/INSTALL.md](docs/INSTALL.md): keep the settings,
+  then install the `gsmgw` archive of the new firmware. The settings of the gateway and the
+  original RutOS values it saved survive the firmware upgrade; the package does not.
+
 ## 0.4.0: migration from rut360gw removed, cleaner removal
 
 The runtime is unchanged (18.15.1-4): the WebUI upgrade reinstalls only `gsmgw`, and the settings
