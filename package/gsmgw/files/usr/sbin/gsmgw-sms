@@ -325,14 +325,72 @@ local function ucs2hex_to_utf8(h)
 	return table.concat(out)
 end
 
--- gsmd line: "YYYY-MM-DD hh:mm:ss <status>,<"text">,<dcs>"
-local function parse_cusd(line)
-	local st, rest = (line or ""):match("^%S+ %S+ (%d+),(.*)$")
+-- GSM 7-bit default alphabet (3GPP TS 23.038) -> UTF-8. The modem may hand the text over in this
+-- alphabet, one byte per character: "e acute" is then byte 5, a control character for the web page.
+-- Only the codes that differ from ASCII are listed, as UTF-8
+-- bytes; GSM7_EXT holds the codes that follow an escape (27).
+local GSM7 = {
+	[0] = "@", [1] = "\194\163", [2] = "$", [3] = "\194\165", [4] = "\195\168", [5] = "\195\169", [6] = "\195\185", [7] = "\195\172", [8] = "\195\178", [9] = "\195\135",
+	[11] = "\195\152", [12] = "\195\184", [14] = "\195\133", [15] = "\195\165", [16] = "\206\148", [17] = "_", [18] = "\206\166", [19] = "\206\147", [20] = "\206\155",
+	[21] = "\206\169", [22] = "\206\160", [23] = "\206\168", [24] = "\206\163", [25] = "\206\152", [26] = "\206\158", [28] = "\195\134", [29] = "\195\166", [30] = "\195\159",
+	[31] = "\195\137", [36] = "\194\164", [64] = "\194\161", [91] = "\195\132", [92] = "\195\150", [93] = "\195\145", [94] = "\195\156", [95] = "\194\167", [96] = "\194\191",
+	[123] = "\195\164", [124] = "\195\182", [125] = "\195\177", [126] = "\195\188", [127] = "\195\160",
+}
+local GSM7_EXT = { [20] = "^", [40] = "{", [41] = "}", [47] = "\\", [60] = "[", [61] = "~", [62] = "]", [64] = "|", [101] = "\226\130\172" }
+
+local function valid_utf8(s)
+	local i = 1
+	while i <= #s do
+		local c = s:byte(i)
+		local n = c < 0x80 and 0 or c >= 0xC2 and c < 0xE0 and 1 or c >= 0xE0 and c < 0xF0 and 2 or c >= 0xF0 and c < 0xF5 and 3
+		if not n then return false end
+		for k = 1, n do
+			local d = s:byte(i + k)
+			if not d or d < 0x80 or d > 0xBF then return false end
+		end
+		i = i + n + 1
+	end
+	return true
+end
+
+-- Text of a USSD reply -> UTF-8, with "\n" line ends. A control character other than a line end or a
+-- tab proves the GSM alphabet; without one, the text is kept (ASCII "_" or "@" cannot be told from
+-- GSM ones). Bytes above 127 that are not UTF-8 are read as Latin-1.
+local function ussd_text(s)
+	if not valid_utf8(s) then
+		s = s:gsub("[\128-\255]", function(c)
+			local b = c:byte()
+			return string.char(0xC0 + math.floor(b / 64), 0x80 + b % 64)
+		end)
+	elseif not s:find("[\128-\255]") and s:find("[\1-\8\11\12\14-\31\127]") then
+		local out, i = {}, 1
+		while i <= #s do
+			local b = s:byte(i)
+			if b == 27 then
+				i = i + 1
+				b = s:byte(i)
+				out[#out + 1] = b and (GSM7_EXT[b] or GSM7[b] or string.char(b)) or ""
+			else
+				out[#out + 1] = GSM7[b] or string.char(b)
+			end
+			i = i + 1
+		end
+		s = table.concat(out)
+	end
+	return (s:gsub("\r\n", "\n"):gsub("\r", "\n"):gsub("%s+$", ""))
+end
+
+-- Content of the reply file: "YYYY-MM-DD hh:mm:ss <status>,<text>,<dcs>". The text of a menu spans
+-- several lines: the whole content is needed, not its first line. Returns the status, the text and
+-- whether the reply is complete (final <dcs> present).
+local function parse_cusd(content)
+	local st, rest = (content or ""):match("^%S+ %S+ (%d+),(.*)$")
 	if not st then return nil end
-	local text, dcs = rest:match('^"?(.-)"?,(%d*)%s*$')
+	local text, dcs = rest:match('^"?(.-)"?,(%d+)%s*$')
+	local complete = text ~= nil
 	text = text or rest
-	if dcs == "72" then text = ucs2hex_to_utf8(text) or text end
-	return st, text
+	local ucs2 = dcs == "72" and ucs2hex_to_utf8(text)
+	return st, ussd_text(ucs2 or text), complete
 end
 
 -- USSD history in RAM (web page): "ts \t direction \t status \t source \t text_base64", 40 lines max
@@ -395,12 +453,20 @@ local function ussd_request(req)
 	os.remove(USSD_FILE)
 	log("USSD " .. req .. ": sent to the network")
 	run("ubus -t 10 call gsm.modem0 set_ussd " .. shquote('{"mode":"enable","request":"' .. req .. '","coding_scheme":15}'))
+	local st, text, complete
+	local partial = 0
 	for _ = 1, USSD_WAIT_S do
 		os.execute("sleep 1")
 		local fh = io.open(USSD_FILE, "r")
-		if fh then local st, text = parse_cusd(fh:read("*l")); fh:close(); if st then return st, text end end
+		if fh then
+			st, text, complete = parse_cusd(fh:read("*a"))
+			fh:close()
+			-- a reply without its end may still be being written: 2 more seconds, then taken as it is
+			if st then partial = partial + 1 end
+			if complete or partial > 2 then return st, text end
+		end
 	end
-	return nil, ""
+	return st, text or ""
 end
 
 local function cmd_ussd(code)
@@ -627,6 +693,18 @@ local function cmd_selftest()
 	check("CUSD text with a comma", s2 == "0" and t2 == "Balance: 12,50 EUR")
 	local _, t3 = parse_cusd('2026-11-11 12:30:00 1,"00E9007400E9",72')
 	check("CUSD UCS-2 (DCS 72) decoded", t3 == "\195\169t\195\169")
+	local s4, t4, c4 = parse_cusd("2026-11-11 12:30:00 1,Plan :\r\n1.Balance\r\n2.Bundles, options\r\n,15\n")
+	check("CUSD menu on several lines", s4 == "1" and t4 == "Plan :\n1.Balance\n2.Bundles, options" and c4)
+	local s5, _, c5 = parse_cusd("2026-11-11 12:30:00 1,Plan :\n1.Bal")
+	check("CUSD without its end: incomplete", s5 == "1" and not c5)
+	local _, t6 = parse_cusd("2026-11-11 12:30:00 0,Cr\5dit \127 5 \27e,15")
+	check("CUSD GSM alphabet decoded", t6 == "Cr\195\169dit \195\160 5 \226\130\172")
+	local _, t7 = parse_cusd("2026-11-11 12:30:00 0,cr\233dit,15")
+	check("CUSD Latin-1 decoded", t7 == "cr\195\169dit")
+	local _, t8 = parse_cusd("2026-11-11 12:30:00 0,cr\195\169dit a_b@c $,15")
+	check("CUSD UTF-8 unchanged", t8 == "cr\195\169dit a_b@c $")
+	local _, t9 = parse_cusd("2026-11-11 12:30:00 0,a_b@c $,15")
+	check("CUSD ASCII unchanged", t9 == "a_b@c $")
 	-- JSON (web page)
 	check("JSON: quote/newline escaping", json({ a = 'x"y\n' }) == '{"a":"x\\"y\\n"}')
 	check("JSON: control character", json("a\1b") == '"a\\u0001b"')
