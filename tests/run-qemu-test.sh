@@ -662,6 +662,22 @@ check "long SMS in Arabic (570 bytes, 2 pieces): relayed in full by the daemon, 
 printf '0|%s' "$LONG" > /tmp/bench-ussd.dryrun
 env $SMSENV GSMGW_USSD_DRYRUN=/tmp/bench-ussd.dryrun GSMGW_USSD_HIST=/tmp/bench-ussd.hist $LUA /repo/package/gsmgw/files/usr/sbin/gsmgw-sms ussd '*505#' > /res/ussd-long.out 2>&1
 check "long USSD reply in Arabic: relayed in full" "grep -q 'MESSAGE-200 .*body=USSD [*]505#:' /res/registrar.log && [ \$(grep -c -x -F \"\$LONG\" /res/registrar.log) -ge 2 ]"
+# USSD menu on several lines, in the GSM alphabet (byte 5 = e acute), as mobifd writes it on RutOS:
+# "<date> <status>,<text>,<dcs>", without quotes, one final newline. A simulated ubus writes that file:
+# up to 0.4.1, only its first line was read, and the accents were left undecoded.
+mkdir -p /tmp/bench-bin
+E=$(printf '\303\251')   # e acute, in UTF-8
+cat > /tmp/bench-bin/ubus <<'EOF'
+#!/bin/sh
+case "$*" in *'"mode":"enable"'*) printf '2026-12-31 16:57:06 1,Plan :\n1:Balance\n2:Cr\005dit, options\n3:Help,15\n' > "$GSMGW_USSD_FILE" ;; esac
+EOF
+chmod 755 /tmp/bench-bin/ubus
+USSDENV="PATH=/tmp/bench-bin:$PATH GSMGW_USSD_FILE=/tmp/bench-ussd.reply GSMGW_USSD_DRYRUN=/nonexistent GSMGW_USSD_HIST=/tmp/bench-ussd-menu.hist"
+env $SMSENV $USSDENV $LUA /repo/package/gsmgw/files/usr/sbin/gsmgw-sms ussd '*606#' > /res/ussd-menu.out 2>&1
+check "USSD menu on several lines, with an accent: relayed in full to the SIP server" "grep -A5 'MESSAGE-200 .*body=USSD [*]606#:' /res/registrar.log | tr '\n' '|' | grep -q -F '|Plan :|1:Balance|2:Cr${E}dit, options|3:Help|(menu: reply'"
+env $SMSENV $USSDENV $LUA /repo/package/gsmgw/files/usr/sbin/gsmgw-sms ussd-web '*606#' >> /res/ussd-menu.out 2>&1
+env $SMSENV $USSDENV $LUA /repo/package/gsmgw/files/usr/sbin/gsmgw-sms ussd-history > /res/ussd-menu.json 2>&1
+check "USSD menu on several lines, with an accent: complete on the web page, session open" "[ \$(grep -o -F '\"text\":\"Plan :\\n1:Balance\\n2:Cr${E}dit, options\\n3:Help\"' /res/ussd-menu.json | wc -l) -eq 2 ] && grep -q '\"session_open\":true' /res/ussd-menu.json"
 check "AstDB left clean after the relays" "! astrx 'database show gsmgwsms' | grep -q -E '_(b[0-9]|from|status) '"
 astrx 'database deltree gsmgwsms' >/dev/null
 echo "invite 0612345693" > /ctrl-reg

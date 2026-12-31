@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2: USSD replies in full
+
+The runtime (18.15.1-4) and the driver are unchanged.
+
+- **USSD menus on several lines are shown in full**, on the web page and in the `MESSAGE` sent to
+  the SIP server. Up to 0.4.1, only the first line of the reply was read.
+- **Accented characters in USSD replies are readable**: a text handed over in the GSM 7-bit
+  alphabet, or in Latin-1, is converted to UTF-8. Before, only UCS-2 replies were decoded.
+
 ## 0.4.1: RutOS 7.14.6 on the RUT360
 
 The packages are the same as in 0.4.0 apart from their version; the runtime is unchanged

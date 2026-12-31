@@ -193,8 +193,8 @@ The bridge never relays or purges the SMS already present when it first starts.
 1. The server sends an `INVITE` to `*code#`.
 2. The gateway filters the code, answers with a short beep and hangs up.
 3. In the background, `gsmgw-sms ussd` sends the request through the `gsmd` ubus API
-   (`set_ussd`) and waits up to 45 s for the reply written by `gsmd`. UCS-2 replies are
-   decoded.
+   (`set_ussd`) and waits up to 45 s for the reply written by `gsmd`. The whole
+   file is read (a menu spans several lines); the UCS-2 and GSM 7-bit alphabets are decoded.
 4. The reply is sent as a `MESSAGE` from `ussd` to `server.extension`.
 
 Only one request runs at a time, and requests are refused during a GSM call, because USSD can
